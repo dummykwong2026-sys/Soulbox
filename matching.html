@@ -1,0 +1,1357 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BlindBox Match | 交友盲盒 - 靈魂配對註冊</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans TC', sans-serif;
+            background: radial-gradient(circle at top left, #fdf2f8, #f3e8ff, #e0e7ff);
+            min-height: 100vh;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.88);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.7);
+        }
+        /* 選項膠囊按鈕樣式 */
+        .chip-checkbox:checked + label {
+            background-color: #f3e8ff;
+            border-color: #8b5cf6;
+            color: #6d28d9;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center p-4 sm:p-6 md:p-8 text-slate-800">
+
+    <div class="w-full max-w-xl">
+        <!-- 品牌 Logo 區塊 -->
+        <div class="text-center mb-5">
+            <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-gradient-to-tr from-pink-500 to-violet-600 text-white shadow-lg shadow-pink-500/30 mb-2">
+                <i data-lucide="sparkles" class="w-6 h-6"></i>
+            </div>
+            <h1 class="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-pink-600 to-violet-600">
+                BlindBox Match
+            </h1>
+            <p class="text-xs text-slate-500 mt-0.5">AI 靈魂契合度分析 · 拆開你的專屬緣分盲盒</p>
+        </div>
+
+        <!-- 訊息提示框 -->
+        <div id="toast-box" class="hidden mb-4 p-4 rounded-xl text-sm font-medium flex items-start gap-3 transition-all duration-300 shadow-sm">
+            <i id="toast-icon" data-lucide="info" class="w-5 h-5 shrink-0 mt-0.5"></i>
+            <span id="toast-message" class="leading-relaxed"></span>
+        </div>
+
+        <!-- 主卡片 -->
+        <div id="auth-card" class="glass-card rounded-3xl p-6 sm:p-8 shadow-xl shadow-slate-200/60">
+            <!-- 切換分頁 (註冊 / 登入) -->
+            <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100/80 rounded-xl mb-6">
+                <button type="button" id="tab-register" onclick="switchTab('register')" class="py-2 text-sm font-semibold rounded-lg bg-white text-violet-600 shadow-sm transition-all">
+                    加入盲盒 (註冊)
+                </button>
+                <button type="button" id="tab-login" onclick="switchTab('login')" class="py-2 text-sm font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition-all">
+                    會員登入
+                </button>
+            </div>
+
+            <!-- ==================== 3 步驟註冊表單 ==================== -->
+            <form id="register-form">
+                <!-- 步驟進度條 -->
+                <div class="mb-6">
+                    <div class="flex justify-between text-[11px] sm:text-xs font-semibold text-slate-500 mb-2">
+                        <span id="step-label-1" class="text-violet-600">1. 帳號取向</span>
+                        <span id="step-label-2">2. 地區目的</span>
+                        <span id="step-label-3">3. 靈魂三觀</span>
+                        <span id="step-label-4">4. 真人認證</span>
+                    </div>
+                    <div class="w-full bg-slate-200/70 h-2 rounded-full overflow-hidden">
+                        <div id="progress-bar" class="bg-gradient-to-r from-pink-500 to-violet-600 h-full w-1/4 transition-all duration-300"></div>
+                    </div>
+                </div>
+
+                <!-- 【步驟 1：帳號、性別、性取向、年齡】 -->
+                <div id="step-1" class="space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">電子郵件 Email *</label>
+                            <input type="email" id="reg-email" required placeholder="your@email.com"
+                                class="w-full px-3.5 py-2.5 bg-white/90 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/50">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">設定密碼 * (至少6位)</label>
+                            <input type="password" id="reg-password" required minlength="6" placeholder="••••••••"
+                                class="w-full px-3.5 py-2.5 bg-white/90 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/50">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">你的暱稱 *</label>
+                            <input type="text" id="reg-nickname" required placeholder="例如：阿軒 / Chloe"
+                                class="w-full px-3.5 py-2.5 bg-white/90 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/50">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">出生年份 *</label>
+                            <select id="reg-birth-year" required
+                                class="w-full px-3 py-2.5 bg-white/90 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/50">
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">你的性別 *</label>
+                            <select id="reg-gender" required
+                                class="w-full px-3 py-2.5 bg-white/90 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/50">
+                                <option value="" disabled selected>請選擇</option>
+                                <option value="男">男 🙋🏻‍♂️</option>
+                                <option value="女">女 🙋🏻‍♀️</option>
+                                <option value="非二元性別">非二元性別 🌈</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">性取向 *</label>
+                            <select id="reg-orientation" required onchange="toggleOtherInput('reg-orientation', 'reg-orientation-other')"
+                                class="w-full px-3 py-2.5 bg-white/90 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/50">
+                                <option value="" disabled selected>請選擇</option>
+                                <option value="異性戀">異性戀</option>
+                                <option value="同性戀">同性戀</option>
+                                <option value="雙性戀">雙性戀</option>
+                                <option value="泛性戀">泛性戀</option>
+                                <option value="other">其他 (自行輸入)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <input type="text" id="reg-orientation-other" placeholder="請輸入你的性取向..."
+                        class="hidden w-full px-3.5 py-2 bg-violet-50/70 border border-violet-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/50">
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">你想認識什麼性別？ *</label>
+                            <select id="reg-looking-for" required
+                                class="w-full px-3 py-2.5 bg-white/90 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/50">
+                                <option value="女">女生</option>
+                                <option value="男">男生</option>
+                                <option value="不限性別">不限性別，靈魂契合最重要</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">期望對象年齡範圍 *</label>
+                            <div class="flex items-center gap-2">
+                                <input type="number" id="reg-age-min" min="18" max="80" value="20" required
+                                    class="w-full px-3 py-2 bg-white/90 border border-slate-200 rounded-xl text-sm text-center">
+                                <span class="text-slate-400 text-xs">至</span>
+                                <input type="number" id="reg-age-max" min="18" max="80" value="35" required
+                                    class="w-full px-3 py-2 bg-white/90 border border-slate-200 rounded-xl text-sm text-center">
+                                <span class="text-slate-500 text-xs shrink-0">歲</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="button" onclick="nextStep(2)"
+                        class="w-full py-3 px-4 bg-gradient-to-r from-pink-500 to-violet-600 hover:from-pink-600 hover:to-violet-700 text-white font-semibold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 mt-4">
+                        <span>下一步：地區與交友目的</span>
+                        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <!-- 【步驟 2：居住地區、交友目的、MBTI】 -->
+                <div id="step-2" class="space-y-4 hidden">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">居住地區 * (方便日後實體約會/交米)</label>
+                        <select id="reg-district" required onchange="toggleOtherInput('reg-district', 'reg-district-other')"
+                            class="w-full px-3.5 py-2.5 bg-white/90 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/50">
+                            <option value="" disabled selected>請選擇居住地區</option>
+                            <optgroup label="香港島">
+                                <option value="中西區">中西區</option>
+                                <option value="灣仔區">灣仔區</option>
+                                <option value="東區">東區</option>
+                                <option value="南區">南區</option>
+                            </optgroup>
+                            <optgroup label="九龍">
+                                <option value="油尖旺區">油尖旺區</option>
+                                <option value="深水埗區">深水埗區</option>
+                                <option value="九龍城區">九龍城區</option>
+                                <option value="黃大仙區">黃大仙區</option>
+                                <option value="觀塘區">觀塘區</option>
+                            </optgroup>
+                            <optgroup label="新界及離島">
+                                <option value="葵青區">葵青區</option>
+                                <option value="荃灣區">荃灣區</option>
+                                <option value="屯門區">屯門區</option>
+                                <option value="元朗區">元朗區</option>
+                                <option value="北區">北區</option>
+                                <option value="大埔區">大埔區</option>
+                                <option value="沙田區">沙田區</option>
+                                <option value="西貢區 (含將軍澳)">西貢區 (含將軍澳)</option>
+                                <option value="離島區 (東涌/長洲/南丫島等)">離島區 (東涌/長洲/南丫島等)</option>
+                            </optgroup>
+                            <option value="other">其他地區 / 海外 (自行輸入)</option>
+                        </select>
+                        <input type="text" id="reg-district-other" placeholder="請輸入你的居住地區..."
+                            class="hidden mt-2 w-full px-3.5 py-2 bg-violet-50/70 border border-violet-200 rounded-xl text-sm focus:outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">交友目的 * (AI 配對核心權重)</label>
+                        <select id="reg-purpose" required onchange="toggleOtherInput('reg-purpose', 'reg-purpose-other')"
+                            class="w-full px-3.5 py-2.5 bg-white/90 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/50">
+                            <option value="" disabled selected>你希望在盲盒遇見什麼關係？</option>
+                            <option value="尋找長期穩定交往（以結婚為前提）">💍 尋找長期穩定交往（以結婚為前提）</option>
+                            <option value="尋找飯友 / 散步友 / 運動夥伴">🍜 尋找飯友 / 散步友 / 運動夥伴</option>
+                            <option value="尋找傾訴心事的朋友（Soulmate）">🌙 尋找傾訴心事的朋友（Soulmate）</option>
+                            <option value="純粹得個吉 / 擴闊社交圈子">🎲 純粹得個吉 / 擴闊社交圈子</option>
+                            <option value="other">✏️ 其他 (自行輸入)</option>
+                        </select>
+                        <input type="text" id="reg-purpose-other" placeholder="請描述你的交友目的..."
+                            class="hidden mt-2 w-full px-3.5 py-2 bg-violet-50/70 border border-violet-200 rounded-xl text-sm focus:outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">MBTI 16型人格 *</label>
+                        <select id="reg-mbti" required
+                            class="w-full px-3.5 py-2.5 bg-white/90 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/50">
+                            <option value="" disabled selected>選擇你的 MBTI</option>
+                            <optgroup label="分析家 (NT)">
+                                <option value="INTJ">INTJ 建築師</option>
+                                <option value="INTP">INTP 邏輯學家</option>
+                                <option value="ENTJ">ENTJ 指揮官</option>
+                                <option value="ENTP">ENTP 辯論家</option>
+                            </optgroup>
+                            <optgroup label="外交家 (NF)">
+                                <option value="INFJ">INFJ 提倡者</option>
+                                <option value="INFP">INFP 調停者</option>
+                                <option value="ENFJ">ENFJ 主人公</option>
+                                <option value="ENFP">ENFP 競選者</option>
+                            </optgroup>
+                            <optgroup label="守護者 (SJ)">
+                                <option value="ISTJ">ISTJ 物流師</option>
+                                <option value="ISFJ">ISFJ 守衛者</option>
+                                <option value="ESTJ">ESTJ 總經理</option>
+                                <option value="ESFJ">ESFJ 執政官</option>
+                            </optgroup>
+                            <optgroup label="探險家 (SP)">
+                                <option value="ISTP">ISTP 鑑賞家</option>
+                                <option value="ISFP">ISFP 探險家</option>
+                                <option value="ESTP">ESTP 企業家</option>
+                                <option value="ESFP">ESFP 表演者</option>
+                            </optgroup>
+                            <option value="未測過 / 唔記得">🤷‍♂️ 未測過 / 唔記得</option>
+                        </select>
+                    </div>
+
+                    <div class="flex gap-3 mt-4">
+                        <button type="button" onclick="prevStep(1)"
+                            class="w-1/3 py-3 px-4 bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold rounded-xl transition-all text-sm">
+                            上一步
+                        </button>
+                        <button type="button" onclick="nextStep(3)"
+                            class="w-2/3 py-3 px-4 bg-gradient-to-r from-pink-500 to-violet-600 hover:from-pink-600 hover:to-violet-700 text-white font-semibold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 text-sm">
+                            <span>下一步：靈魂三觀與地雷</span>
+                            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 【步驟 3：愛情三觀快問快答 + 地雷區 + 盲盒紙條】 -->
+                <div id="step-3" class="space-y-4 hidden">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">1. 金錢觀：拍拖洗費應該點計？ *</label>
+                        <select id="reg-money" required onchange="toggleOtherInput('reg-money', 'reg-money-other')"
+                            class="w-full px-3 py-2 bg-white/90 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/50">
+                            <option value="絕對AA制，財政獨立最舒服">絕對 AA 制，財政獨立最舒服</option>
+                            <option value="輪流請客（你請食飯我請睇戲）">輪流請客（你請食飯我請睇戲）</option>
+                            <option value="男方或收入高者付多啲">男方或收入高者付多啲</option>
+                            <option value="建立共同拍拖基金">建立共同拍拖基金</option>
+                            <option value="other">其他 (自行輸入)</option>
+                        </select>
+                        <input type="text" id="reg-money-other" placeholder="寫下你的拍拖金錢觀..."
+                            class="hidden mt-1.5 w-full px-3 py-1.5 bg-violet-50/70 border border-violet-200 rounded-xl text-xs focus:outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">2. 生活態度：放假最鍾意點過？ *</label>
+                        <select id="reg-lifestyle" required onchange="toggleOtherInput('reg-lifestyle', 'reg-lifestyle-other')"
+                            class="w-full px-3 py-2 bg-white/90 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/50">
+                            <option value="標準宅家派，鍾意留喺屋企煲劇打機抖下">標準宅家派，鍾意留喺屋企煲劇打機抖下</option>
+                            <option value="陽光戶外派，鍾意行山、露營、做運動">陽光戶外派，鍾意行山、露營、做運動</option>
+                            <option value="文青探索派，鍾意去 Cafe 打卡、睇展覽、逛市集">文青探索派，鍾意去 Cafe 打卡、睇展覽、逛市集</option>
+                            <option value="動靜皆宜，視乎心情同身邊個位係邊個">動靜皆宜，視乎心情同身邊個位係邊個</option>
+                            <option value="other">其他 (自行輸入)</option>
+                        </select>
+                        <input type="text" id="reg-lifestyle-other" placeholder="寫下你的放假日常..."
+                            class="hidden mt-1.5 w-full px-3 py-1.5 bg-violet-50/70 border border-violet-200 rounded-xl text-xs focus:outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">3. 未來藍圖：對喺香港置業 / 移民有咩睇法？ *</label>
+                        <select id="reg-future" required onchange="toggleOtherInput('reg-future', 'reg-future-other')"
+                            class="w-full px-3 py-2 bg-white/90 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/50">
+                            <option value="打算留港發展，有計劃一齊努力置業">打算留港發展，有計劃一齊努力置業</option>
+                            <option value="留港生活，但覺得租樓更自由唔一定要買樓">留港生活，但覺得租樓更自由唔一定要買樓</option>
+                            <option value="有計劃將來移民去外國生活">有計劃將來移民去外國生活</option>
+                            <option value="隨遇而安，活在當下最緊要">隨遇而安，活在當下最緊要</option>
+                            <option value="other">其他 (自行輸入)</option>
+                        </select>
+                        <input type="text" id="reg-future-other" placeholder="寫下你的未來規劃..."
+                            class="hidden mt-1.5 w-full px-3 py-1.5 bg-violet-50/70 border border-violet-200 rounded-xl text-xs focus:outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">4. 地雷區 (可多選)：絕對不能接受對方有咩行為？</label>
+                        <div class="flex flex-wrap gap-2">
+                            <div>
+                                <input type="checkbox" id="db-smoke" value="食煙/電子煙" class="hidden chip-checkbox reg-db-checkbox">
+                                <label for="db-smoke" class="cursor-pointer inline-block px-3 py-1.5 rounded-full border border-slate-200 bg-white text-xs text-slate-600 transition-all">🚬 食煙/電子煙</label>
+                            </div>
+                            <div>
+                                <input type="checkbox" id="db-late" value="慣性遲到/無交帶" class="hidden chip-checkbox reg-db-checkbox">
+                                <label for="db-late" class="cursor-pointer inline-block px-3 py-1.5 rounded-full border border-slate-200 bg-white text-xs text-slate-600 transition-all">⏰ 慣性遲到</label>
+                            </div>
+                            <div>
+                                <input type="checkbox" id="db-clingy" value="太黐身/無私人空間" class="hidden chip-checkbox reg-db-checkbox">
+                                <label for="db-clingy" class="cursor-pointer inline-block px-3 py-1.5 rounded-full border border-slate-200 bg-white text-xs text-slate-600 transition-all">⛓️ 太黐身</label>
+                            </div>
+                            <div>
+                                <input type="checkbox" id="db-ghost" value="冷暴力/玩失蹤" class="hidden chip-checkbox reg-db-checkbox">
+                                <label for="db-ghost" class="cursor-pointer inline-block px-3 py-1.5 rounded-full border border-slate-200 bg-white text-xs text-slate-600 transition-all">👻 冷暴力/失蹤</label>
+                            </div>
+                            <div>
+                                <input type="checkbox" id="db-politics" value="政治立場極端" class="hidden chip-checkbox reg-db-checkbox">
+                                <label for="db-politics" class="cursor-pointer inline-block px-3 py-1.5 rounded-full border border-slate-200 bg-white text-xs text-slate-600 transition-all">🗣️ 立場極端</label>
+                            </div>
+                            <div>
+                                <input type="checkbox" id="db-rude" value="對服務員無禮貌" class="hidden chip-checkbox reg-db-checkbox">
+                                <label for="db-rude" class="cursor-pointer inline-block px-3 py-1.5 rounded-full border border-slate-200 bg-white text-xs text-slate-600 transition-all">😤 對侍應無禮</label>
+                            </div>
+                        </div>
+                        <input type="text" id="db-other-text" placeholder="其他地雷區 (選填，例如：唔鍾意小動物、沉迷賭博...)"
+                            class="mt-2 w-full px-3 py-1.5 bg-white/90 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-violet-500/50">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">5. 盲盒紙條 (給有緣人的第一句話) *</label>
+                        <textarea id="reg-bio" rows="2" required maxlength="150" placeholder="寫下你的興趣、最近迷上的事物，或想對有緣人說的話..."
+                            class="w-full px-3.5 py-2 bg-white/90 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/50 resize-none"></textarea>
+                    </div>
+
+                    <div class="flex gap-3 mt-4">
+                        <button type="button" onclick="prevStep(2)"
+                            class="w-1/3 py-3 px-4 bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold rounded-xl transition-all text-sm">
+                            上一步
+                        </button>
+                        <button type="button" onclick="nextStep(4)"
+                            class="w-2/3 py-3 px-4 bg-gradient-to-r from-pink-500 to-violet-600 hover:from-pink-600 hover:to-violet-700 text-white font-semibold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 text-sm">
+                            <span>下一步：真人活體認證</span>
+                            <i data-lucide="camera" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 【步驟 4：AI 活體自拍與真人姿勢認證】 -->
+                <div id="step-4" class="space-y-4 hidden">
+                    <div class="bg-violet-50/90 border border-violet-200 rounded-2xl p-4 text-center">
+                        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-600 text-white text-xs font-bold mb-2">
+                            <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+                            <span>隨機防偽姿勢挑戰</span>
+                        </div>
+                        <p id="challenge-text" class="text-base sm:text-lg font-bold text-slate-800 my-1">
+                            ✌️ 請對鏡頭比出「勝利 V 字手勢」
+                        </p>
+                        <button type="button" onclick="generateNewChallenge()" class="text-xs text-violet-600 hover:text-violet-800 underline font-medium mt-1">
+                            換一個動作指令 🔄
+                        </button>
+                    </div>
+
+                    <!-- 相機與照片預覽框 -->
+                    <div class="relative mx-auto w-56 h-56 sm:w-64 sm:h-64 rounded-full overflow-hidden border-4 border-violet-500/80 bg-slate-900 shadow-inner flex items-center justify-center">
+                        <!-- 即時鏡頭畫面 (鏡像翻轉更自然) -->
+                        <video id="webcam-video" autoplay playsinline muted class="w-full h-full object-cover scale-x-[-1] hidden"></video>
+                        <!-- 拍好的照片預覽 -->
+                        <img id="selfie-preview" alt="自拍預覽" class="w-full h-full object-cover hidden">
+                        <!-- 尚未開啟鏡頭的引導畫面 -->
+                        <div id="camera-placeholder" class="text-center p-4 text-slate-300">
+                            <i data-lucide="scan-face" class="w-12 h-12 mx-auto mb-2 text-violet-400"></i>
+                            <p class="text-xs leading-relaxed">僅支援即時鏡頭拍攝<br>嚴禁上傳舊相或網圖</p>
+                        </div>
+                    </div>
+
+                    <!-- 隱藏的 Canvas 用於擷取影像 -->
+                    <canvas id="selfie-canvas" class="hidden"></canvas>
+
+                    <!-- 相機控制按鈕列 -->
+                    <div class="flex justify-center gap-3">
+                        <button type="button" id="start-cam-btn" onclick="startCamera()"
+                            class="px-5 py-2.5 bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-semibold rounded-xl shadow flex items-center gap-2 transition-all">
+                            <i data-lucide="video" class="w-4 h-4"></i>
+                            <span>開啟前置鏡頭</span>
+                        </button>
+                        <button type="button" id="snap-btn" onclick="takeSelfie()"
+                            class="hidden px-6 py-2.5 bg-pink-600 hover:bg-pink-700 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-lg shadow-pink-500/30 flex items-center gap-2 transition-all">
+                            <i data-lucide="aperture" class="w-4 h-4"></i>
+                            <span>立即拍攝認證照</span>
+                        </button>
+                        <button type="button" id="retake-btn" onclick="retakeSelfie()"
+                            class="hidden px-5 py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs sm:text-sm font-semibold rounded-xl flex items-center gap-2 transition-all">
+                            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                            <span>重新拍攝</span>
+                        </button>
+                    </div>
+
+                    <!-- 私隱承諾聲明 -->
+                    <div class="bg-emerald-50/80 border border-emerald-200/80 rounded-xl p-3 flex items-start gap-2.5 text-[11px] sm:text-xs text-emerald-800">
+                        <i data-lucide="lock" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
+                        <p class="leading-relaxed">
+                            <strong>100% 盲盒私隱保護：</strong>此自拍<strong>絕對不會公開</strong>給任何會員觀看，僅供 AI 活體核實真人身份，審核完成後系統將自動加密銷毀原圖。
+                        </p>
+                    </div>
+
+                    <div class="flex gap-3 mt-4">
+                        <button type="button" onclick="prevStep(3)"
+                            class="w-1/3 py-3 px-4 bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold rounded-xl transition-all text-sm">
+                            上一步
+                        </button>
+                        <button type="submit" id="reg-btn"
+                            class="w-2/3 py-3 px-4 bg-gradient-to-r from-pink-500 to-violet-600 hover:from-pink-600 hover:to-violet-700 text-white font-semibold rounded-xl shadow-lg shadow-violet-500/30 transition-all flex items-center justify-center gap-2 text-sm">
+                            <span>完成認證並加入盲盒</span>
+                            <i data-lucide="sparkles" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            </form>
+
+            <!-- ==================== 登入表單 ==================== -->
+            <form id="login-form" class="space-y-4 hidden">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">電子郵件 Email</label>
+                    <input type="email" id="login-email" required placeholder="your@email.com"
+                        class="w-full px-4 py-2.5 bg-white/90 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/50">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">密碼</label>
+                    <input type="password" id="login-password" required placeholder="••••••••"
+                        class="w-full px-4 py-2.5 bg-white/90 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/50">
+                </div>
+                <button type="submit" id="login-btn"
+                    class="w-full py-3 px-4 bg-slate-800 hover:bg-slate-900 text-white font-semibold rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 mt-2">
+                    <span>登入查看我的靈魂檔案</span>
+                    <i data-lucide="log-in" class="w-4 h-4"></i>
+                </button>
+            </form>
+        </div>
+
+        <!-- ==================== 註冊/登入成功後的靈魂盲盒預覽卡片 ==================== -->
+        <div id="profile-card" class="glass-card rounded-3xl p-6 sm:p-8 shadow-xl shadow-slate-200/60 hidden">
+            
+            <!-- 【模式 A：檔案預覽檢視模式】 -->
+            <div id="profile-view-mode">
+                <div class="flex items-center justify-between mb-5">
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-800 flex flex-wrap items-center gap-2">
+                            <span>我的靈魂盲盒</span>
+                            <span id="prof-status-badge" class="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-semibold">盲盒開啟中</span>
+                            <span id="prof-verify-badge" class="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-semibold">⏳ 真人活體審核中</span>
+                        </h2>
+                        <p class="text-xs text-slate-500 mt-0.5">AI 將根據以下檔案為你尋找最契合的靈魂</p>
+                    </div>
+                    <button type="button" onclick="enterEditMode()" class="px-3.5 py-2 bg-violet-100 hover:bg-violet-200 text-violet-700 font-semibold rounded-xl text-xs transition-all flex items-center gap-1.5 shrink-0">
+                        <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                        <span>編輯資料</span>
+                    </button>
+                </div>
+
+                <div class="bg-white/90 rounded-2xl p-4 sm:p-5 space-y-3 border border-slate-100 mb-6 text-xs sm:text-sm">
+                    <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+                        <div>
+                            <span id="prof-nickname" class="text-base font-bold text-violet-700">-</span>
+                            <span id="prof-age-gender" class="ml-2 text-slate-500 text-xs">-</span>
+                        </div>
+                        <span id="prof-mbti" class="px-2.5 py-1 bg-violet-100 text-violet-700 font-bold rounded-lg text-xs">-</span>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <div class="bg-slate-50 p-2 rounded-lg">
+                            <span class="text-slate-400 block">居住地區</span>
+                            <span id="prof-district" class="font-semibold text-slate-700">-</span>
+                        </div>
+                        <div class="bg-slate-50 p-2 rounded-lg">
+                            <span class="text-slate-400 block">性取向 / 尋找對象</span>
+                            <span id="prof-orientation" class="font-semibold text-slate-700">-</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-pink-50/60 p-2.5 rounded-lg text-xs">
+                        <span class="text-pink-500 font-semibold block mb-0.5">交友目的：</span>
+                        <span id="prof-purpose" class="text-slate-700 font-medium">-</span>
+                    </div>
+
+                    <div class="space-y-1.5 text-xs pt-1">
+                        <p><span class="text-slate-400">💰 金錢觀：</span><span id="prof-money" class="text-slate-700">-</span></p>
+                        <p><span class="text-slate-400">🌿 生活態度：</span><span id="prof-lifestyle" class="text-slate-700">-</span></p>
+                        <p><span class="text-slate-400">🏡 未來藍圖：</span><span id="prof-future" class="text-slate-700">-</span></p>
+                    </div>
+
+                    <div class="pt-1">
+                        <span class="text-slate-400 text-xs block mb-1">💣 地雷區：</span>
+                        <div id="prof-dealbreakers" class="flex flex-wrap gap-1.5"></div>
+                    </div>
+
+                    <div class="pt-2 border-t border-slate-100">
+                        <span class="text-slate-400 text-xs block mb-1">💌 盲盒紙條：</span>
+                        <p id="prof-bio" class="text-slate-700 bg-slate-50 p-2.5 rounded-lg text-xs leading-relaxed">-</p>
+                    </div>
+                </div>
+
+                <button type="button" onclick="handleLogout()" class="w-full py-2.5 px-4 bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold rounded-xl text-sm transition-all">
+                    登出並返回
+                </button>
+            </div>
+
+            <!-- 【模式 B：編輯個人資料表單模式】 -->
+            <form id="profile-edit-form" class="hidden space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-200/70 pb-3">
+                    <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                        <i data-lucide="sliders" class="w-5 h-5 text-violet-600"></i>
+                        <span>編輯靈魂盲盒檔案</span>
+                    </h3>
+                    <button type="button" onclick="cancelEditMode()" class="text-xs text-slate-500 hover:text-slate-700 font-medium px-2 py-1">
+                        取消返回
+                    </button>
+                </div>
+
+                <!-- 盲盒配對開關 -->
+                <div class="flex items-center justify-between bg-violet-50/80 border border-violet-100 p-3 rounded-xl">
+                    <div>
+                        <span class="text-xs font-bold text-violet-900 block">投入交友盲盒池</span>
+                        <span class="text-[11px] text-violet-600">開啟後，系統才會將你推薦給其他契合對象</span>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="edit-in-box" class="sr-only peer" checked>
+                        <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-violet-600"></div>
+                    </label>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">你的暱稱 *</label>
+                        <input type="text" id="edit-nickname" required
+                            class="w-full px-3 py-2 bg-white/90 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/50">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">出生年份 *</label>
+                        <select id="edit-birth-year" required
+                            class="w-full px-3 py-2 bg-white/90 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/50">
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">你的性別 *</label>
+                        <select id="edit-gender" required
+                            class="w-full px-3 py-2 bg-white/90 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/50">
+                            <option value="男">男 🙋🏻‍♂️</option>
+                            <option value="女">女 🙋🏻‍♀️</option>
+                            <option value="非二元性別">非二元性別 🌈</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">性取向 *</label>
+                        <select id="edit-orientation" required onchange="toggleOtherInput('edit-orientation', 'edit-orientation-other')"
+                            class="w-full px-3 py-2 bg-white/90 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/50">
+                            <option value="異性戀">異性戀</option>
+                            <option value="同性戀">同性戀</option>
+                            <option value="雙性戀">雙性戀</option>
+                            <option value="泛性戀">泛性戀</option>
+                            <option value="other">其他 (自行輸入)</option>
+                        </select>
+                    </div>
+                </div>
+                <input type="text" id="edit-orientation-other" placeholder="請輸入你的性取向..."
+                    class="hidden w-full px-3 py-1.5 bg-violet-50/70 border border-violet-200 rounded-xl text-xs focus:outline-none">
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">你想認識什麼性別？ *</label>
+                        <select id="edit-looking-for" required
+                            class="w-full px-3 py-2 bg-white/90 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/50">
+                            <option value="女">女生</option>
+                            <option value="男">男生</option>
+                            <option value="不限性別">不限性別，靈魂契合最重要</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">期望對象年齡範圍 *</label>
+                        <div class="flex items-center gap-2">
+                            <input type="number" id="edit-age-min" min="18" max="80" required
+                                class="w-full px-2 py-2 bg-white/90 border border-slate-200 rounded-xl text-xs sm:text-sm text-center">
+                            <span class="text-slate-400 text-xs">至</span>
+                            <input type="number" id="edit-age-max" min="18" max="80" required
+                                class="w-full px-2 py-2 bg-white/90 border border-slate-200 rounded-xl text-xs sm:text-sm text-center">
+                            <span class="text-slate-500 text-xs shrink-0">歲</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">居住地區 *</label>
+                    <select id="edit-district" required onchange="toggleOtherInput('edit-district', 'edit-district-other')"
+                        class="w-full px-3 py-2 bg-white/90 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/50">
+                        <optgroup label="香港島">
+                            <option value="中西區">中西區</option>
+                            <option value="灣仔區">灣仔區</option>
+                            <option value="東區">東區</option>
+                            <option value="南區">南區</option>
+                        </optgroup>
+                        <optgroup label="九龍">
+                            <option value="油尖旺區">油尖旺區</option>
+                            <option value="深水埗區">深水埗區</option>
+                            <option value="九龍城區">九龍城區</option>
+                            <option value="黃大仙區">黃大仙區</option>
+                            <option value="觀塘區">觀塘區</option>
+                        </optgroup>
+                        <optgroup label="新界及離島">
+                            <option value="葵青區">葵青區</option>
+                            <option value="荃灣區">荃灣區</option>
+                            <option value="屯門區">屯門區</option>
+                            <option value="元朗區">元朗區</option>
+                            <option value="北區">北區</option>
+                            <option value="大埔區">大埔區</option>
+                            <option value="沙田區">沙田區</option>
+                            <option value="西貢區 (含將軍澳)">西貢區 (含將軍澳)</option>
+                            <option value="離島區 (東涌/長洲/南丫島等)">離島區 (東涌/長洲/南丫島等)</option>
+                        </optgroup>
+                        <option value="other">其他地區 / 海外 (自行輸入)</option>
+                    </select>
+                    <input type="text" id="edit-district-other" placeholder="請輸入你的居住地區..."
+                        class="hidden mt-1.5 w-full px-3 py-1.5 bg-violet-50/70 border border-violet-200 rounded-xl text-xs focus:outline-none">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">交友目的 *</label>
+                        <select id="edit-purpose" required onchange="toggleOtherInput('edit-purpose', 'edit-purpose-other')"
+                            class="w-full px-3 py-2 bg-white/90 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/50">
+                            <option value="尋找長期穩定交往（以結婚為前提）">💍 尋找長期穩定交往（以結婚為前提）</option>
+                            <option value="尋找飯友 / 散步友 / 運動夥伴">🍜 尋找飯友 / 散步友 / 運動夥伴</option>
+                            <option value="尋找傾訴心事的朋友（Soulmate）">🌙 尋找傾訴心事的朋友（Soulmate）</option>
+                            <option value="純粹得個吉 / 擴闊社交圈子">🎲 純粹得個吉 / 擴闊社交圈子</option>
+                            <option value="other">✏️ 其他 (自行輸入)</option>
+                        </select>
+                        <input type="text" id="edit-purpose-other" placeholder="請描述你的交友目的..."
+                            class="hidden mt-1.5 w-full px-3 py-1.5 bg-violet-50/70 border border-violet-200 rounded-xl text-xs focus:outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">MBTI 16型人格 *</label>
+                        <select id="edit-mbti" required
+                            class="w-full px-3 py-2 bg-white/90 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/50">
+                            <optgroup label="分析家 (NT)">
+                                <option value="INTJ">INTJ 建築師</option>
+                                <option value="INTP">INTP 邏輯學家</option>
+                                <option value="ENTJ">ENTJ 指揮官</option>
+                                <option value="ENTP">ENTP 辯論家</option>
+                            </optgroup>
+                            <optgroup label="外交家 (NF)">
+                                <option value="INFJ">INFJ 提倡者</option>
+                                <option value="INFP">INFP 調停者</option>
+                                <option value="ENFJ">ENFJ 主人公</option>
+                                <option value="ENFP">ENFP 競選者</option>
+                            </optgroup>
+                            <optgroup label="守護者 (SJ)">
+                                <option value="ISTJ">ISTJ 物流師</option>
+                                <option value="ISFJ">ISFJ 守衛者</option>
+                                <option value="ESTJ">ESTJ 總經理</option>
+                                <option value="ESFJ">ESFJ 執政官</option>
+                            </optgroup>
+                            <optgroup label="探險家 (SP)">
+                                <option value="ISTP">ISTP 鑑賞家</option>
+                                <option value="ISFP">ISFP 探險家</option>
+                                <option value="ESTP">ESTP 企業家</option>
+                                <option value="ESFP">ESFP 表演者</option>
+                            </optgroup>
+                            <option value="未測過 / 唔記得">🤷‍♂️ 未測過 / 唔記得</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">金錢觀 *</label>
+                    <select id="edit-money" required onchange="toggleOtherInput('edit-money', 'edit-money-other')"
+                        class="w-full px-3 py-2 bg-white/90 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none">
+                        <option value="絕對AA制，財政獨立最舒服">絕對 AA 制，財政獨立最舒服</option>
+                        <option value="輪流請客（你請食飯我請睇戲）">輪流請客（你請食飯我請睇戲）</option>
+                        <option value="男方或收入高者付多啲">男方或收入高者付多啲</option>
+                        <option value="建立共同拍拖基金">建立共同拍拖基金</option>
+                        <option value="other">其他 (自行輸入)</option>
+                    </select>
+                    <input type="text" id="edit-money-other" placeholder="寫下你的拍拖金錢觀..."
+                        class="hidden mt-1.5 w-full px-3 py-1.5 bg-violet-50/70 border border-violet-200 rounded-xl text-xs focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">生活態度 *</label>
+                    <select id="edit-lifestyle" required onchange="toggleOtherInput('edit-lifestyle', 'edit-lifestyle-other')"
+                        class="w-full px-3 py-2 bg-white/90 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none">
+                        <option value="標準宅家派，鍾意留喺屋企煲劇打機抖下">標準宅家派，鍾意留喺屋企煲劇打機抖下</option>
+                        <option value="陽光戶外派，鍾意行山、露營、做運動">陽光戶外派，鍾意行山、露營、做運動</option>
+                        <option value="文青探索派，鍾意去 Cafe 打卡、睇展覽、逛市集">文青探索派，鍾意去 Cafe 打卡、睇展覽、逛市集</option>
+                        <option value="動靜皆宜，視乎心情同身邊個位係邊個">動靜皆宜，視乎心情同身邊個位係邊個</option>
+                        <option value="other">其他 (自行輸入)</option>
+                    </select>
+                    <input type="text" id="edit-lifestyle-other" placeholder="寫下你的放假日常..."
+                        class="hidden mt-1.5 w-full px-3 py-1.5 bg-violet-50/70 border border-violet-200 rounded-xl text-xs focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">未來藍圖 *</label>
+                    <select id="edit-future" required onchange="toggleOtherInput('edit-future', 'edit-future-other')"
+                        class="w-full px-3 py-2 bg-white/90 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none">
+                        <option value="打算留港發展，有計劃一齊努力置業">打算留港發展，有計劃一齊努力置業</option>
+                        <option value="留港生活，但覺得租樓更自由唔一定要買樓">留港生活，但覺得租樓更自由唔一定要買樓</option>
+                        <option value="有計劃將來移民去外國生活">有計劃將來移民去外國生活</option>
+                        <option value="隨遇而安，活在當下最緊要">隨遇而安，活在當下最緊要</option>
+                        <option value="other">其他 (自行輸入)</option>
+                    </select>
+                    <input type="text" id="edit-future-other" placeholder="寫下你的未來規劃..."
+                        class="hidden mt-1.5 w-full px-3 py-1.5 bg-violet-50/70 border border-violet-200 rounded-xl text-xs focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">地雷區 (可多選)</label>
+                    <div class="flex flex-wrap gap-2">
+                        <div>
+                            <input type="checkbox" id="edit-db-smoke" value="食煙/電子煙" class="hidden chip-checkbox edit-db-checkbox">
+                            <label for="edit-db-smoke" class="cursor-pointer inline-block px-3 py-1.5 rounded-full border border-slate-200 bg-white text-xs text-slate-600 transition-all">🚬 食煙/電子煙</label>
+                        </div>
+                        <div>
+                            <input type="checkbox" id="edit-db-late" value="慣性遲到/無交帶" class="hidden chip-checkbox edit-db-checkbox">
+                            <label for="edit-db-late" class="cursor-pointer inline-block px-3 py-1.5 rounded-full border border-slate-200 bg-white text-xs text-slate-600 transition-all">⏰ 慣性遲到</label>
+                        </div>
+                        <div>
+                            <input type="checkbox" id="edit-db-clingy" value="太黐身/無私人空間" class="hidden chip-checkbox edit-db-checkbox">
+                            <label for="edit-db-clingy" class="cursor-pointer inline-block px-3 py-1.5 rounded-full border border-slate-200 bg-white text-xs text-slate-600 transition-all">⛓️ 太黐身</label>
+                        </div>
+                        <div>
+                            <input type="checkbox" id="edit-db-ghost" value="冷暴力/玩失蹤" class="hidden chip-checkbox edit-db-checkbox">
+                            <label for="edit-db-ghost" class="cursor-pointer inline-block px-3 py-1.5 rounded-full border border-slate-200 bg-white text-xs text-slate-600 transition-all">👻 冷暴力/失蹤</label>
+                        </div>
+                        <div>
+                            <input type="checkbox" id="edit-db-politics" value="政治立場極端" class="hidden chip-checkbox edit-db-checkbox">
+                            <label for="edit-db-politics" class="cursor-pointer inline-block px-3 py-1.5 rounded-full border border-slate-200 bg-white text-xs text-slate-600 transition-all">🗣️ 立場極端</label>
+                        </div>
+                        <div>
+                            <input type="checkbox" id="edit-db-rude" value="對服務員無禮貌" class="hidden chip-checkbox edit-db-checkbox">
+                            <label for="edit-db-rude" class="cursor-pointer inline-block px-3 py-1.5 rounded-full border border-slate-200 bg-white text-xs text-slate-600 transition-all">😤 對侍應無禮</label>
+                        </div>
+                    </div>
+                    <input type="text" id="edit-db-other-text" placeholder="其他自訂地雷區 (多個可用逗號分隔)"
+                        class="mt-2 w-full px-3 py-1.5 bg-white/90 border border-slate-200 rounded-xl text-xs focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">盲盒紙條 *</label>
+                    <textarea id="edit-bio" rows="2" required maxlength="150"
+                        class="w-full px-3.5 py-2 bg-white/90 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none resize-none"></textarea>
+                </div>
+
+                <div class="flex gap-3 pt-2">
+                    <button type="button" onclick="cancelEditMode()"
+                        class="w-1/3 py-2.5 px-4 bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold rounded-xl text-sm transition-all">
+                        取消
+                    </button>
+                    <button type="submit" id="save-profile-btn"
+                        class="w-2/3 py-2.5 px-4 bg-gradient-to-r from-pink-500 to-violet-600 hover:from-pink-600 hover:to-violet-700 text-white font-semibold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 text-sm">
+                        <i data-lucide="save" class="w-4 h-4"></i>
+                        <span>儲存更新</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // 初始化圖示
+        if (window.lucide) {
+            lucide.createIcons();
+        }
+
+        // 儲存當前登入會員的最新資料物件，方便編輯時帶入
+        let currentUserProfile = null;
+        // WebCam 串流與自拍檔案變數
+        let cameraStream = null;
+        let capturedSelfieBlob = null;
+        let currentChallenge = '';
+
+        // 隨機活體動作題庫
+        const LIVENESS_CHALLENGES = [
+            '✌️ 請對鏡頭比出「勝利 V 字手勢」',
+            '✋ 請舉起右手掌心朝向鏡頭',
+            '👌 請用單手比出「OK 手勢」',
+            '🤙 請比出「打電話 6 手勢」貼近臉頰',
+            '👍 請對鏡頭比出「讚好大拇指」'
+        ];
+
+        function generateNewChallenge() {
+            const others = LIVENESS_CHALLENGES.filter(c => c !== currentChallenge);
+            currentChallenge = others[Math.floor(Math.random() * others.length)];
+            document.getElementById('challenge-text').textContent = currentChallenge;
+        }
+        // 初始化第一道題目
+        generateNewChallenge();
+
+        // 開啟 WebCam 前置鏡頭
+        async function startCamera() {
+            hideToast();
+            try {
+                cameraStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 640 } },
+                    audio: false
+                });
+                const videoEl = document.getElementById('webcam-video');
+                videoEl.srcObject = cameraStream;
+                videoEl.classList.remove('hidden');
+                document.getElementById('camera-placeholder').classList.add('hidden');
+                document.getElementById('selfie-preview').classList.add('hidden');
+
+                document.getElementById('start-cam-btn').classList.add('hidden');
+                document.getElementById('retake-btn').classList.add('hidden');
+                document.getElementById('snap-btn').classList.remove('hidden');
+            } catch (err) {
+                console.error('鏡頭開啟失敗:', err);
+                showToast('無法開啟鏡頭！請確認瀏覽器已允許相機權限，或使用 HTTPS / localhost 環境開啟網頁。', 'error');
+            }
+        }
+
+        // 停止 WebCam 串流釋放硬體資源
+        function stopCamera() {
+            if (cameraStream) {
+                cameraStream.getTracks().forEach(track => track.stop());
+                cameraStream = null;
+            }
+        }
+
+        // 拍攝即時自拍
+        function takeSelfie() {
+            const videoEl = document.getElementById('webcam-video');
+            const canvasEl = document.getElementById('selfie-canvas');
+            const previewEl = document.getElementById('selfie-preview');
+
+            canvasEl.width = videoEl.videoWidth || 480;
+            canvasEl.height = videoEl.videoHeight || 480;
+            const ctx = canvasEl.getContext('2d');
+
+            // 鏡像翻轉繪製，讓儲存的照片方向與預覽一致
+            ctx.translate(canvasEl.width, 0);
+            ctx.scale(-1, 1);
+            ctx.drawImage(videoEl, 0, 0, canvasEl.width, canvasEl.height);
+
+            // 轉為 JPEG Blob 準備上傳至 Supabase Storage
+            canvasEl.toBlob((blob) => {
+                capturedSelfieBlob = blob;
+                previewEl.src = URL.createObjectURL(blob);
+                previewEl.classList.remove('hidden');
+                videoEl.classList.add('hidden');
+                stopCamera();
+
+                document.getElementById('snap-btn').classList.add('hidden');
+                document.getElementById('retake-btn').classList.remove('hidden');
+            }, 'image/jpeg', 0.85);
+        }
+
+        // 重新拍攝
+        function retakeSelfie() {
+            capturedSelfieBlob = null;
+            generateNewChallenge(); // 重拍時更換新動作防作弊
+            startCamera();
+        }
+
+        // 初始化出生年份選單 (註冊表單 & 編輯表單共用)
+        const regYearSelect = document.getElementById('reg-birth-year');
+        const editYearSelect = document.getElementById('edit-birth-year');
+        const currentYear = new Date().getFullYear();
+        for (let y = currentYear - 18; y >= 1970; y--) {
+            const labelText = `${y} 年`;
+            const opt1 = new Option(labelText, y, y === 1998, y === 1998);
+            const opt2 = new Option(labelText, y);
+            regYearSelect.appendChild(opt1);
+            editYearSelect.appendChild(opt2);
+        }
+
+        // Supabase 連線設定
+        const SUPABASE_URL = 'https://qfgsznciihoaivydwewg.supabase.co';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFmZ3N6bmNpaWhvYWl2eWR3ZXdnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcwMTM2NTEsImV4cCI6MjExMjU4OTY1MX0.i_-XQzKH6Po1QfjTPNvcW4TMc17o_4Mao6ELpRj7wWg';
+        const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        // 控制「其他 (自行輸入)」欄位的顯示與隱藏
+        function toggleOtherInput(selectId, inputId) {
+            const selectEl = document.getElementById(selectId);
+            const inputEl = document.getElementById(inputId);
+            if (selectEl.value === 'other') {
+                inputEl.classList.remove('hidden');
+                inputEl.required = true;
+                inputEl.focus();
+            } else {
+                inputEl.classList.add('hidden');
+                inputEl.required = false;
+                inputEl.value = '';
+            }
+        }
+
+        // 取得最終值 (若選 other 則抓取手動輸入框的值)
+        function getFinalValue(selectId, inputId) {
+            const val = document.getElementById(selectId).value;
+            if (val === 'other') {
+                return document.getElementById(inputId).value.trim() || '其他';
+            }
+            return val;
+        }
+
+        // 步驟切換與驗證邏輯
+        function nextStep(targetStep) {
+            hideToast();
+            const currentStepEl = document.getElementById(`step-${targetStep - 1}`);
+            const inputs = currentStepEl.querySelectorAll('input[required], select[required]');
+            for (let input of inputs) {
+                if (!input.checkValidity()) {
+                    input.reportValidity();
+                    return;
+                }
+            }
+            updateStepUI(targetStep);
+        }
+
+        function prevStep(targetStep) {
+            hideToast();
+            if (targetStep < 4) stopCamera();
+            updateStepUI(targetStep);
+        }
+
+        function updateStepUI(step) {
+            [1, 2, 3, 4].forEach(s => {
+                document.getElementById(`step-${s}`).classList.toggle('hidden', s !== step);
+                const label = document.getElementById(`step-label-${s}`);
+                label.className = s <= step ? 'text-violet-600 font-bold' : 'text-slate-400';
+            });
+            document.getElementById('progress-bar').style.width = `${(step / 4) * 100}%`;
+        }
+
+        // 提示框控制
+        function showToast(message, type = 'info') {
+            const box = document.getElementById('toast-box');
+            const msgEl = document.getElementById('toast-message');
+            const iconEl = document.getElementById('toast-icon');
+            box.className = 'mb-4 p-4 rounded-xl text-sm font-medium flex items-start gap-3 transition-all duration-300 shadow-sm ';
+            if (type === 'error') {
+                box.className += 'bg-red-50 text-red-700 border border-red-200';
+                iconEl.setAttribute('data-lucide', 'alert-circle');
+            } else if (type === 'success') {
+                box.className += 'bg-emerald-50 text-emerald-700 border border-emerald-200';
+                iconEl.setAttribute('data-lucide', 'check-circle');
+            } else {
+                box.className += 'bg-blue-50 text-blue-700 border border-blue-200';
+                iconEl.setAttribute('data-lucide', 'info');
+            }
+            msgEl.textContent = message;
+            box.classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function hideToast() {
+            document.getElementById('toast-box').classList.add('hidden');
+        }
+
+        function switchTab(tab) {
+            hideToast();
+            const isReg = tab === 'register';
+            document.getElementById('register-form').classList.toggle('hidden', !isReg);
+            document.getElementById('login-form').classList.toggle('hidden', isReg);
+            document.getElementById('tab-register').className = isReg 
+                ? 'py-2 text-sm font-semibold rounded-lg bg-white text-violet-600 shadow-sm transition-all'
+                : 'py-2 text-sm font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition-all';
+            document.getElementById('tab-login').className = !isReg 
+                ? 'py-2 text-sm font-semibold rounded-lg bg-white text-violet-600 shadow-sm transition-all'
+                : 'py-2 text-sm font-semibold rounded-lg text-slate-500 hover:text-slate-700 transition-all';
+        }
+
+        // 提交註冊表單
+        document.getElementById('register-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            hideToast();
+
+            // 檢查是否已完成活體自拍
+            if (!capturedSelfieBlob) {
+                showToast('請先開啟鏡頭並拍攝一張符合姿勢指令的真人認證自拍！', 'error');
+                return;
+            }
+
+            const btn = document.getElementById('reg-btn');
+            const originalHTML = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<span>正在上傳認證照與建立檔案...</span>';
+
+            const dealbreakers = [];
+            document.querySelectorAll('.reg-db-checkbox:checked').forEach(cb => {
+                dealbreakers.push(cb.value);
+            });
+            const customDealbreaker = document.getElementById('db-other-text').value.trim();
+            if (customDealbreaker) {
+                dealbreakers.push(customDealbreaker);
+            }
+
+            const payload = {
+                nickname: document.getElementById('reg-nickname').value.trim(),
+                gender: document.getElementById('reg-gender').value,
+                sexual_orientation: getFinalValue('reg-orientation', 'reg-orientation-other'),
+                looking_for: document.getElementById('reg-looking-for').value,
+                birth_year: parseInt(document.getElementById('reg-birth-year').value, 10),
+                preferred_age_min: parseInt(document.getElementById('reg-age-min').value, 10),
+                preferred_age_max: parseInt(document.getElementById('reg-age-max').value, 10),
+                district: getFinalValue('reg-district', 'reg-district-other'),
+                dating_purpose: getFinalValue('reg-purpose', 'reg-purpose-other'),
+                mbti: document.getElementById('reg-mbti').value,
+                money_view: getFinalValue('reg-money', 'reg-money-other'),
+                lifestyle_view: getFinalValue('reg-lifestyle', 'reg-lifestyle-other'),
+                future_view: getFinalValue('reg-future', 'reg-future-other'),
+                dealbreakers: dealbreakers,
+                bio: document.getElementById('reg-bio').value.trim(),
+                verification_status: 'pending',
+                verification_challenge: currentChallenge
+            };
+
+            try {
+                const { data: authData, error: authError } = await supabaseClient.auth.signUp({
+                    email: document.getElementById('reg-email').value.trim(),
+                    password: document.getElementById('reg-password').value,
+                    options: { data: payload }
+                });
+
+                if (authError) throw authError;
+
+                if (authData.user && authData.session === null) {
+                    showToast('註冊成功！請前往信箱點擊驗證連結，完成後即可登入查看檔案。', 'success');
+                    document.getElementById('register-form').reset();
+                    updateStepUI(1);
+                } else if (authData.user && authData.session) {
+                    // 1. 將活體自拍上傳至私密 Storage (路徑: {user_id}/selfie_{timestamp}.jpg)
+                    const filePath = `${authData.user.id}/selfie_${Date.now()}.jpg`;
+                    const { error: uploadError } = await supabaseClient.storage
+                        .from('verification-selfies')
+                        .upload(filePath, capturedSelfieBlob, {
+                            contentType: 'image/jpeg',
+                            upsert: true
+                        });
+
+                    if (uploadError) {
+                        console.error('自拍上傳錯誤:', uploadError);
+                        throw new Error(`自拍上傳失敗：${uploadError.message}（請確認已在 Supabase 建立 verification-selfies 儲存空間）`);
+                    }
+
+                    // 2. 將自拍路徑與完整資料寫入 profiles
+                    await supabaseClient.from('profiles').upsert({
+                        id: authData.user.id,
+                        ...payload,
+                        selfie_path: filePath
+                    });
+
+                    showToast('真人認證已提交！歡迎加入 BlindBox Match！', 'success');
+                    await loadUserProfile(authData.user.id);
+                }
+            } catch (err) {
+                console.error('註冊錯誤:', err);
+                showToast(err.message || '註冊發生錯誤，請檢查網路或 Supabase 設定。', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = originalHTML;
+                if (window.lucide) lucide.createIcons();
+            }
+        });
+
+        // 提交登入表單
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            hideToast();
+
+            const btn = document.getElementById('login-btn');
+            const originalHTML = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<span>登入驗證中...</span>';
+
+            try {
+                const { data, error } = await supabaseClient.auth.signInWithPassword({
+                    email: document.getElementById('login-email').value.trim(),
+                    password: document.getElementById('login-password').value
+                });
+
+                if (error) throw error;
+
+                showToast('登入成功！歡迎回來。', 'success');
+                await loadUserProfile(data.user.id);
+            } catch (err) {
+                console.error('登入錯誤:', err);
+                showToast(err.message === 'Invalid login credentials' ? '電子郵件或密碼錯誤。' : err.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = originalHTML;
+                if (window.lucide) lucide.createIcons();
+            }
+        });
+
+        // 讀取並展示完整會員資料
+        async function loadUserProfile(userId) {
+            try {
+                let { data, error } = await supabaseClient
+                    .from('profiles')
+                    .select('*')
+                    .eq('id', userId)
+                    .maybeSingle();
+
+                if (error) throw error;
+
+                if (!data) {
+                    const { data: { user } } = await supabaseClient.auth.getUser();
+                    const meta = user?.user_metadata || {};
+                    const fallbackProfile = {
+                        id: userId,
+                        nickname: meta.nickname || '神秘盲盒用戶',
+                        gender: meta.gender || '未設定',
+                        sexual_orientation: meta.sexual_orientation || '未設定',
+                        looking_for: meta.looking_for || '不限性別',
+                        birth_year: meta.birth_year || 1998,
+                        preferred_age_min: meta.preferred_age_min || 18,
+                        preferred_age_max: meta.preferred_age_max || 50,
+                        district: meta.district || '未設定',
+                        dating_purpose: meta.dating_purpose || '擴闊社交圈子',
+                        mbti: meta.mbti || '未知',
+                        money_view: meta.money_view || '未設定',
+                        lifestyle_view: meta.lifestyle_view || '未設定',
+                        future_view: meta.future_view || '未設定',
+                        dealbreakers: meta.dealbreakers || [],
+                        bio: meta.bio || '你好，很高興認識你！',
+                        is_in_box: true
+                    };
+                    const { data: inserted, error: insertErr } = await supabaseClient
+                        .from('profiles')
+                        .upsert(fallbackProfile)
+                        .select()
+                        .single();
+                    if (insertErr) throw insertErr;
+                    data = inserted;
+                }
+
+                currentUserProfile = data;
+                renderProfileView(data);
+
+                document.getElementById('auth-card').classList.add('hidden');
+                document.getElementById('profile-card').classList.remove('hidden');
+                cancelEditMode();
+            } catch (err) {
+                console.error('讀取檔案詳細錯誤:', err);
+                showToast(`讀取檔案失敗 (${err.message || err.code || '未知錯誤'})`, 'error');
+            }
+        }
+
+        // 渲染預覽畫面
+        function renderProfileView(data) {
+            const age = new Date().getFullYear() - data.birth_year;
+            document.getElementById('prof-nickname').textContent = data.nickname;
+            document.getElementById('prof-age-gender').textContent = `${data.gender} · ${age}歲 (期望對象 ${data.preferred_age_min}-${data.preferred_age_max}歲)`;
+            document.getElementById('prof-mbti').textContent = data.mbti;
+            document.getElementById('prof-district').textContent = data.district;
+            document.getElementById('prof-orientation').textContent = `${data.sexual_orientation} / 想識${data.looking_for}`;
+            document.getElementById('prof-purpose').textContent = data.dating_purpose;
+            document.getElementById('prof-money').textContent = data.money_view;
+            document.getElementById('prof-lifestyle').textContent = data.lifestyle_view;
+            document.getElementById('prof-future').textContent = data.future_view;
+            document.getElementById('prof-bio').textContent = data.bio;
+
+            const statusBadge = document.getElementById('prof-status-badge');
+            if (data.is_in_box !== false) {
+                statusBadge.textContent = '盲盒開啟中';
+                statusBadge.className = 'text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-semibold';
+            } else {
+                statusBadge.textContent = '已暫停配對';
+                statusBadge.className = 'text-xs px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 font-semibold';
+            }
+
+            // 更新真人認證徽章狀態
+            const verifyBadge = document.getElementById('prof-verify-badge');
+            if (data.verification_status === 'verified') {
+                verifyBadge.textContent = '🛡️ 真人活體已認證';
+                verifyBadge.className = 'text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 font-semibold';
+            } else if (data.verification_status === 'rejected') {
+                verifyBadge.textContent = '⚠️ 認證未通過，請重拍';
+                verifyBadge.className = 'text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-semibold';
+            } else {
+                verifyBadge.textContent = '⏳ 真人活體審核中';
+                verifyBadge.className = 'text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-semibold';
+            }
+
+            const dbContainer = document.getElementById('prof-dealbreakers');
+            dbContainer.innerHTML = '';
+            if (Array.isArray(data.dealbreakers) && data.dealbreakers.length > 0) {
+                data.dealbreakers.forEach(item => {
+                    const span = document.createElement('span');
+                    span.className = 'px-2.5 py-1 bg-red-50 text-red-600 border border-red-100 rounded-full text-xs font-medium';
+                    span.textContent = `🚫 ${item}`;
+                    dbContainer.appendChild(span);
+                });
+            } else {
+                dbContainer.innerHTML = '<span class="text-slate-400 text-xs">無特別地雷，包容度極高 ✨</span>';
+            }
+            if (window.lucide) lucide.createIcons();
+        }
+
+        // 輔助函式：將資料庫的值填入「下拉選單 + 其他手動輸入框」
+        function setSelectWithOther(selectId, inputId, value) {
+            const selectEl = document.getElementById(selectId);
+            const inputEl = document.getElementById(inputId);
+            const optionExists = Array.from(selectEl.options).some(opt => opt.value === value && opt.value !== 'other');
+            if (optionExists) {
+                selectEl.value = value;
+                inputEl.classList.add('hidden');
+                inputEl.required = false;
+                inputEl.value = '';
+            } else {
+                selectEl.value = 'other';
+                inputEl.classList.remove('hidden');
+                inputEl.required = true;
+                inputEl.value = value || '';
+            }
+        }
+
+        // 進入編輯模式並自動帶入現有資料
+        function enterEditMode() {
+            if (!currentUserProfile) return;
+            hideToast();
+            const p = currentUserProfile;
+
+            document.getElementById('edit-in-box').checked = p.is_in_box !== false;
+            document.getElementById('edit-nickname').value = p.nickname || '';
+            document.getElementById('edit-birth-year').value = p.birth_year || 1998;
+            document.getElementById('edit-gender').value = p.gender || '男';
+            setSelectWithOther('edit-orientation', 'edit-orientation-other', p.sexual_orientation);
+            document.getElementById('edit-looking-for').value = p.looking_for || '不限性別';
+            document.getElementById('edit-age-min').value = p.preferred_age_min || 18;
+            document.getElementById('edit-age-max').value = p.preferred_age_max || 50;
+            setSelectWithOther('edit-district', 'edit-district-other', p.district);
+            setSelectWithOther('edit-purpose', 'edit-purpose-other', p.dating_purpose);
+            document.getElementById('edit-mbti').value = p.mbti || '未測過 / 唔記得';
+            setSelectWithOther('edit-money', 'edit-money-other', p.money_view);
+            setSelectWithOther('edit-lifestyle', 'edit-lifestyle-other', p.lifestyle_view);
+            setSelectWithOther('edit-future', 'edit-future-other', p.future_view);
+            document.getElementById('edit-bio').value = p.bio || '';
+
+            const presetValues = [];
+            const checkboxes = document.querySelectorAll('.edit-db-checkbox');
+            const userDbs = Array.isArray(p.dealbreakers) ? p.dealbreakers : [];
+
+            checkboxes.forEach(cb => {
+                presetValues.push(cb.value);
+                cb.checked = userDbs.includes(cb.value);
+            });
+            const customDbs = userDbs.filter(item => !presetValues.includes(item));
+            document.getElementById('edit-db-other-text').value = customDbs.join(', ');
+
+            document.getElementById('profile-view-mode').classList.add('hidden');
+            document.getElementById('profile-edit-form').classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function cancelEditMode() {
+            hideToast();
+            document.getElementById('profile-edit-form').classList.add('hidden');
+            document.getElementById('profile-view-mode').classList.remove('hidden');
+        }
+
+        // 提交儲存編輯後的資料
+        document.getElementById('profile-edit-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!currentUserProfile) return;
+            hideToast();
+
+            const btn = document.getElementById('save-profile-btn');
+            const originalHTML = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<span>正在儲存更新...</span>';
+
+            const dealbreakers = [];
+            document.querySelectorAll('.edit-db-checkbox:checked').forEach(cb => {
+                dealbreakers.push(cb.value);
+            });
+            const customText = document.getElementById('edit-db-other-text').value.trim();
+            if (customText) {
+                customText.split(/[,，]/).map(s => s.trim()).filter(Boolean).forEach(s => dealbreakers.push(s));
+            }
+
+            const updatedFields = {
+                is_in_box: document.getElementById('edit-in-box').checked,
+                nickname: document.getElementById('edit-nickname').value.trim(),
+                gender: document.getElementById('edit-gender').value,
+                sexual_orientation: getFinalValue('edit-orientation', 'edit-orientation-other'),
+                looking_for: document.getElementById('edit-looking-for').value,
+                birth_year: parseInt(document.getElementById('edit-birth-year').value, 10),
+                preferred_age_min: parseInt(document.getElementById('edit-age-min').value, 10),
+                preferred_age_max: parseInt(document.getElementById('edit-age-max').value, 10),
+                district: getFinalValue('edit-district', 'edit-district-other'),
+                dating_purpose: getFinalValue('edit-purpose', 'edit-purpose-other'),
+                mbti: document.getElementById('edit-mbti').value,
+                money_view: getFinalValue('edit-money', 'edit-money-other'),
+                lifestyle_view: getFinalValue('edit-lifestyle', 'edit-lifestyle-other'),
+                future_view: getFinalValue('edit-future', 'edit-future-other'),
+                dealbreakers: dealbreakers,
+                bio: document.getElementById('edit-bio').value.trim(),
+                updated_at: new Date().toISOString()
+            };
+
+            try {
+                const { data, error } = await supabaseClient
+                    .from('profiles')
+                    .update(updatedFields)
+                    .eq('id', currentUserProfile.id)
+                    .select()
+                    .single();
+
+                if (error) throw error;
+
+                currentUserProfile = data;
+                renderProfileView(data);
+                cancelEditMode();
+                showToast('靈魂盲盒檔案已成功更新！', 'success');
+            } catch (err) {
+                console.error('更新檔案錯誤:', err);
+                showToast(`更新失敗：${err.message || '請稍後再試'}`, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = originalHTML;
+                if (window.lucide) lucide.createIcons();
+            }
+        });
+
+        // 登出功能
+        async function handleLogout() {
+            await supabaseClient.auth.signOut();
+            currentUserProfile = null;
+            document.getElementById('profile-card').classList.add('hidden');
+            document.getElementById('auth-card').classList.remove('hidden');
+            switchTab('login');
+            showToast('已安全登出帳號。', 'info');
+        }
+
+        // 頁面載入時檢查是否已有登入狀態
+        window.addEventListener('DOMContentLoaded', async () => {
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            if (session && session.user) {
+                await loadUserProfile(session.user.id);
+            }
+        });
+    </script>
+</body>
+</html>
