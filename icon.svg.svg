@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ec4899"/>
+      <stop offset="100%" stop-color="#7c3aed"/>
+    </linearGradient>
+    <linearGradient id="box-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#f3e8ff" stop-opacity="0.9"/>
+    </linearGradient>
+  </defs>
+  <!-- 圓角漸層背景 -->
+  <rect width="512" height="512" rx="115" fill="url(#bg-grad)"/>
+  <!-- 盲盒禮物箱主體 -->
+  <rect x="136" y="210" width="240" height="176" rx="28" fill="url(#box-grad)"/>
+  <!-- 盲盒蓋子 -->
+  <rect x="116" y="162" width="280" height="52" rx="18" fill="#ffffff"/>
+  <!-- 垂直絲帶 -->
+  <rect x="234" y="162" width="44" height="224" fill="#f472b6" opacity="0.85"/>
+  <!-- 蝴蝶結 -->
+  <path d="M256 162 C210 100, 150 130, 195 162 Z" fill="#ffffff"/>
+  <path d="M256 162 C302 100, 362 130, 317 162 Z" fill="#ffffff"/>
+  <!-- 閃耀星星點綴 -->
+  <circle cx="395" cy="115" r="10" fill="#fde047"/>
+  <circle cx="115" cy="125" r="7" fill="#fde047" opacity="0.8"/>
+</svg>
