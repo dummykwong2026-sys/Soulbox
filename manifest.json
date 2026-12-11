@@ -1,0 +1,18 @@
+{
+"name": "SoulBox | 交友盲盒",
+"short_name": "SoulBox",
+"description": "AI 靈魂契合度分析 · 拆開你的專屬緣分盲盒",
+"start_url": "./index.html",
+"display": "standalone",
+"background_color": "#fdf2f8",
+"theme_color": "#8b5cf6",
+"orientation": "portrait",
+"icons": [
+{
+"src": "./icon.svg",
+"sizes": "any",
+"type": "image/svg+xml",
+"purpose": "any maskable"
+}
+]
+}
