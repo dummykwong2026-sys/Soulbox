@@ -817,6 +817,10 @@
                             <span class="text-amber-700 font-semibold block mb-0.5">飲食喜好：</span>
                             <span id="prof-food" class="text-slate-700 font-medium">-</span>
                         </div>
+                        <div class="bg-slate-50 p-2.5 rounded-lg text-xs">
+                            <span class="text-slate-500 font-semibold block mb-0.5">信用分：</span>
+                            <span id="prof-credit" class="text-slate-700 font-medium">100</span>
+                        </div>
 
                         <div class="space-y-1.5 text-xs pt-1">
                             <p><span class="text-slate-400">💰 金錢觀：</span><span id="prof-money" class="text-slate-700">-</span></p>
@@ -1175,11 +1179,28 @@
             'dating_purpose', 'looking_for', 'sexual_orientation',
             'money_view', 'lifestyle_view', 'future_view',
             'dealbreakers', 'bio', 'is_in_box', 'verification_status',
-            'availability', 'food_preferences'
+            'availability', 'food_preferences', 'credit_score'
         ].join(',');
 
         // 自己讀自己檔案時可以用較完整欄位（仍排除 selfie_path）
-        const OWN_PROFILE_COLS = PUBLIC_PROFILE_COLS + ',contact_platform,contact_handle,preferred_age_min,preferred_age_max';
+        const OWN_PROFILE_COLS = PUBLIC_PROFILE_COLS + ',contact_platform,contact_handle,preferred_age_min,preferred_age_max,credit_score';
+
+        const CREDIT_DEFAULT = 100;
+        const CREDIT_CANCEL_PENALTY = 15; // 取消已確認盲約扣分
+        const CREDIT_MIN = 0;
+
+        function getCredit(p) {
+            const n = Number(p && p.credit_score);
+            return Number.isFinite(n) ? n : CREDIT_DEFAULT;
+        }
+
+        function creditTier(score) {
+            if (score >= 90) return 0; // 正常／高
+            if (score >= 70) return 1;
+            if (score >= 50) return 2;
+            return 3; // 低信用
+        }
+
 
         function collectAvailability(prefix) {
             const cls = prefix === 'edit' ? '.edit-avail-cb' : '.reg-avail-cb';
@@ -2021,18 +2042,45 @@
         }
 
         let matchesRealtimeChannel = null;
+        const notifiedMatchEvents = new Set();
+
         function subscribeMyMatchesRealtime() {
             if (!currentUserProfile || matchesRealtimeChannel) return;
             try {
                 matchesRealtimeChannel = supabaseClient
-                    .channel('my-matches-status')
-                    .on('postgres_changes', { event: '*', schema: 'public', table: 'matches' }, (payload) => {
+                    .channel('my-matches-status-' + currentUserProfile.id)
+                    .on('postgres_changes', { event: '*', schema: 'public', table: 'matches' }, async (payload) => {
+                        const uid = currentUserProfile.id;
                         const row = payload.new || payload.old;
                         if (!row) return;
-                        const uid = currentUserProfile.id;
                         if (row.user_a !== uid && row.user_b !== uid) return;
-                        // 對方取消或狀態變更 → 重新載入
-                        loadMyMatches();
+
+                        // 新配對：我係被抽中嗰方（user_b 且唔係自己抽）
+                        if (payload.eventType === 'INSERT' && payload.new) {
+                            const m = payload.new;
+                            const key = 'ins-' + m.id;
+                            if (!notifiedMatchEvents.has(key) && m.user_b === uid && m.user_a !== uid) {
+                                notifiedMatchEvents.add(key);
+                                showToast('🎉 恭喜！有人同你成功配對盲約，請到「我的盲約提案」回覆參加或不參加。', 'success');
+                            }
+                        }
+
+                        // 被取消：狀態變 cancelled，而且唔係自己取消
+                        if (payload.eventType === 'UPDATE' && payload.new && payload.old) {
+                            const m = payload.new;
+                            const wasActive = payload.old.status !== 'cancelled';
+                            if (wasActive && m.status === 'cancelled') {
+                                const key = 'can-' + m.id + '-' + (m.cancelled_at || Date.now());
+                                const cancelledByMe = m.cancelled_by === uid;
+                                if (!cancelledByMe && !notifiedMatchEvents.has(key)) {
+                                    notifiedMatchEvents.add(key);
+                                    showToast('⚠️ 對方已取消呢次盲約。名額已釋放，你可以再抽新盲盒。', 'warning');
+                                }
+                            }
+                        }
+
+                        await loadMyMatches();
+                        updateDrawSlotUI();
                     })
                     .subscribe();
             } catch (e) {
@@ -2245,12 +2293,13 @@
 
             const name = (match.partner && match.partner.nickname) || '對方';
             const isWaiting = match.status === 'waiting' || match.status === 'confirmed';
+            const myCredit = getCredit(currentUserProfile);
             const ok = await confirmDialog({
                 title: isWaiting ? '取消已確認的盲約？' : '結束此盲約提案？',
                 message: isWaiting
-                    ? `你同「${name}」已互相確認參加。取消後對方亦會睇到呢次盲約已取消，雙方可以再拆新盲盒。確定要取消？`
-                    : `確定結束與「${name}」的盲約？結束後可再拆新盲盒。`,
-                confirmText: isWaiting ? '確定取消盲約' : '確定結束',
+                    ? `你同「${name}」已互相確認參加。取消會扣除信用分 ${CREDIT_CANCEL_PENALTY} 分（而家 ${myCredit} 分 → ${Math.max(CREDIT_MIN, myCredit - CREDIT_CANCEL_PENALTY)} 分），之後配對優先度會下降，系統會優先將你同其他低信用用戶配對。對方會收到取消通知並可重抽。確定取消？`
+                    : `確定結束與「${name}」的盲約提案？此階段取消一般唔扣信用分。`,
+                confirmText: isWaiting ? '確定取消並扣分' : '確定結束',
                 cancelText: '我再想想',
                 danger: true
             });
@@ -2265,23 +2314,46 @@
                 if (match.is_demo || match.is_local) {
                     myMatchesList = myMatchesList.filter(m => m.id !== targetId);
                 } else {
-                    // 用 status=cancelled（唔 delete），對方 load 會同步消失／唔再顯示已確認
                     const { error } = await supabaseClient
                         .from('matches')
-                        .update({ status: 'cancelled' })
+                        .update({
+                            status: 'cancelled',
+                            cancelled_by: currentUserProfile.id,
+                            cancelled_at: new Date().toISOString()
+                        })
                         .eq('id', targetId);
                     if (error) {
-                        // 後備：嘗試 delete
-                        const { error: delErr } = await supabaseClient.from('matches').delete().eq('id', targetId);
-                        if (delErr) throw error;
+                        // 欄位未齊時只更新 status
+                        const { error: e2 } = await supabaseClient.from('matches').update({ status: 'cancelled' }).eq('id', targetId);
+                        if (e2) {
+                            const { error: delErr } = await supabaseClient.from('matches').delete().eq('id', targetId);
+                            if (delErr) throw error;
+                        }
                     }
                     myMatchesList = myMatchesList.filter(m => m.id !== targetId);
+
+                    // 已確認後取消 → 扣信用分
+                    if (isWaiting) {
+                        const next = Math.max(CREDIT_MIN, myCredit - CREDIT_CANCEL_PENALTY);
+                        const { error: cErr } = await supabaseClient
+                            .from('profiles')
+                            .update({ credit_score: next })
+                            .eq('id', currentUserProfile.id);
+                        if (!cErr) {
+                            currentUserProfile.credit_score = next;
+                            try { renderProfileView(currentUserProfile); } catch (_) {}
+                        }
+                    }
                 }
 
                 if (activeMatch && activeMatch.id === targetId) closeChatroom();
                 renderMatchesList();
                 updateDrawSlotUI();
-                showToast(isWaiting ? '已取消盲約。對方重新整理後會睇到已取消。' : '已結束該盲約，名額已釋放。', 'success');
+                if (isWaiting) {
+                    showToast(`已取消盲約，信用分 −${CREDIT_CANCEL_PENALTY}（而家 ${getCredit(currentUserProfile)} 分）。對方會收到通知。`, 'warning');
+                } else {
+                    showToast('已結束該盲約，名額已釋放。', 'success');
+                }
             } catch (err) {
                 console.error('結束配對失敗:', err);
                 showToast(`取消失敗：${err.message}`, 'error');
@@ -2358,16 +2430,27 @@
 
                 if (validCandidates.length > 0) {
                     // 優先：時間重疊多、同區
+                    const myTier = creditTier(getCredit(currentUserProfile));
                     validCandidates.sort((a, b) => {
+                        // 信用：同梯隊優先；低信用用戶彼此優先配對；高信用唔優先抽低信用
+                        const ta = creditTier(getCredit(a));
+                        const tb = creditTier(getCredit(b));
+                        const affA = Math.abs(ta - myTier);
+                        const affB = Math.abs(tb - myTier);
+                        if (affA !== affB) return affA - affB;
+                        // 同樣接近度時：低信用抽盲盒 → 更低／同低優先；高信用 → 更高優先
+                        if (myTier >= 2) {
+                            if (ta !== tb) return tb - ta; // 低信用分組內挑更低的先
+                        } else {
+                            if (getCredit(b) !== getCredit(a)) return getCredit(b) - getCredit(a);
+                        }
                         const oa = overlapSlots(myAvail, a.availability || []).length;
                         const ob = overlapSlots(myAvail, b.availability || []).length;
                         if (ob !== oa) return ob - oa;
                         const fa = overlapSlots(myFood, a.food_preferences || []).length;
                         const fb = overlapSlots(myFood, b.food_preferences || []).length;
                         if (fb !== fa) return fb - fa;
-                        const da = a.district === currentUserProfile.district ? 1 : 0;
-                        const db = b.district === currentUserProfile.district ? 1 : 0;
-                        return db - da;
+                        return 0;
                     });
                     const bestPartner = validCandidates[0];
                     const slots = overlapSlots(myAvail, bestPartner.availability || []);
@@ -2887,6 +2970,16 @@
             if (foodEl) {
                 const fp = data.food_preferences || [];
                 foodEl.textContent = fp.length ? fp.join('、') : '未設定';
+            }
+            const creditEl = document.getElementById('prof-credit');
+            if (creditEl) {
+                const c = getCredit(data);
+                let tip = '';
+                if (c >= 90) tip = '（良好）';
+                else if (c >= 70) tip = '（一般）';
+                else if (c >= 50) tip = '（偏低）';
+                else tip = '（低・配對優先度下降）';
+                creditEl.textContent = `${c} ${tip}`;
             }
             document.getElementById('prof-money').textContent = data.money_view;
             document.getElementById('prof-lifestyle').textContent = data.lifestyle_view;
