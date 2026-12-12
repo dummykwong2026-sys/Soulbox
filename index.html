@@ -548,7 +548,7 @@
                             <span>AI 靈魂契合演算法已就緒</span>
                         </div>
                         <h2 class="text-lg sm:text-xl font-bold mb-1">今日緣分盲盒等緊你拆開</h2>
-                        <p class="text-xs text-white/85 mb-4">系統已自動過濾你的期望性別、年齡與地雷區</p>
+                        <p class="text-xs text-white/85 mb-4">系統已自動過濾你的期望性別與年齡範圍</p>
                         <button type="button" id="draw-box-btn" onclick="drawBlindBox()"
                             class="w-full sm:w-auto px-6 py-3 bg-white text-violet-700 hover:bg-violet-50 font-bold rounded-xl shadow-md transition-all inline-flex items-center justify-center gap-2 text-sm">
                             <i data-lucide="package-open" class="w-4 h-4 text-pink-500"></i>
@@ -1027,6 +1027,64 @@
         let activeMatch = null;
         let realtimeChannel = null;
 
+        // 公開檔案欄位：永遠唔攞 contact_handle / contact_platform / selfie_path 等敏感資料
+        // （對方聯絡方式只可以透過 RPC get_unlocked_contact 在雙方同意後取得）
+        const PUBLIC_PROFILE_COLS = [
+            'id', 'nickname', 'gender', 'birth_year', 'district', 'mbti',
+            'dating_purpose', 'looking_for', 'sexual_orientation',
+            'money_view', 'lifestyle_view', 'future_view',
+            'dealbreakers', 'bio', 'is_in_box', 'verification_status'
+        ].join(',');
+
+        // 自己讀自己檔案時可以用較完整欄位（仍排除 selfie_path）
+        const OWN_PROFILE_COLS = PUBLIC_PROFILE_COLS + ',contact_platform,contact_handle,preferred_age_min,preferred_age_max';
+
+        /** 從物件移除敏感聯絡欄位，避免殘留喺記憶體 / DevTools */
+        function stripSensitiveContact(profile) {
+            if (!profile || typeof profile !== 'object') return profile;
+            const { contact_handle, contact_platform, selfie_path, ...safe } = profile;
+            return safe;
+        }
+
+        /**
+         * 雙方同意後先向 DB 攞對方聯絡方式（RPC）。
+         * 若尚未部署 RPC，會顯示提示而唔會用前端記憶體入面嘅 contact。
+         */
+        async function fetchUnlockedContact(matchId) {
+            if (!matchId) return null;
+
+            // Demo 體驗對象：只喺本地有 contact，唔經 DB
+            if (activeMatch && activeMatch.is_demo && activeMatch.partner) {
+                const p = activeMatch.partner;
+                if (p.contact_handle) {
+                    return `${p.contact_platform || 'Instagram'}：${p.contact_handle}`;
+                }
+                return `${p.contact_platform || 'Instagram'} (體驗對象未填寫)`;
+            }
+
+            try {
+                const { data, error } = await supabaseClient.rpc('get_unlocked_contact', {
+                    p_match_id: matchId
+                });
+                if (error) throw error;
+                if (!data) return null;
+                // RPC 可回傳 json { contact_platform, contact_handle } 或純文字
+                if (typeof data === 'string') return data;
+                if (data.contact_handle) {
+                    return `${data.contact_platform || '聯絡方式'}：${data.contact_handle}`;
+                }
+                if (data.error) {
+                    console.warn('get_unlocked_contact:', data.error);
+                    return null;
+                }
+                return null;
+            } catch (err) {
+                console.error('fetchUnlockedContact 失敗（請確認已部署 get_unlocked_contact RPC）:', err);
+                return null;
+            }
+        }
+
+
         // WebCam 變數
         let cameraStream = null;
         let capturedSelfieBlob = null;
@@ -1357,7 +1415,7 @@
             try {
                 let { data, error } = await supabaseClient
                     .from('profiles')
-                    .select('*')
+                    .select(OWN_PROFILE_COLS)
                     .eq('id', userId)
                     .maybeSingle();
 
@@ -1451,13 +1509,14 @@
 
                 if (matches && matches.length > 0) {
                     const partnerIds = matches.map(m => m.user_a === currentUserProfile.id ? m.user_b : m.user_a);
+                    // 用 profiles_public view：永遠冇 contact / selfie（需先執行 supabase-security.sql）
                     const { data: partners } = await supabaseClient
-                        .from('profiles')
-                        .select('*')
+                        .from('profiles_public')
+                        .select(PUBLIC_PROFILE_COLS)
                         .in('id', partnerIds);
 
                     const partnerMap = {};
-                    (partners || []).forEach(p => partnerMap[p.id] = p);
+                    (partners || []).forEach(p => partnerMap[p.id] = stripSensitiveContact(p));
 
                     matches.forEach(m => {
                         const partnerId = m.user_a === currentUserProfile.id ? m.user_b : m.user_a;
@@ -1550,11 +1609,11 @@
 
             try {
                 // 1. 查詢盲盒池內的其他真實會員
+                // 用 profiles_public：只回傳公開欄位；RLS 收緊後 profiles 表只准讀自己
                 const { data: candidates, error } = await supabaseClient
-                    .from('profiles')
-                    .select('*')
-                    .neq('id', currentUserProfile.id)
-                    .eq('is_in_box', true);
+                    .from('profiles_public')
+                    .select(PUBLIC_PROFILE_COLS)
+                    .neq('id', currentUserProfile.id);
 
                 if (error) throw error;
 
@@ -1679,7 +1738,8 @@
         }
 
         // 更新「雙方同意交換社交聯絡方式」橫幅 UI
-        function updateContactExchangeUI() {
+        // 注意：對方 contact 永遠唔會預先存在 partner 物件；解鎖後先 RPC 攞
+        async function updateContactExchangeUI() {
             if (!activeMatch || !currentUserProfile) return;
 
             const isUserA = activeMatch.user_a === currentUserProfile.id;
@@ -1691,17 +1751,22 @@
             const descEl = document.getElementById('exchange-status-desc');
             const btnEl = document.getElementById('consent-exchange-btn');
             const btnText = document.getElementById('consent-btn-text');
+            const contactEl = document.getElementById('unlocked-partner-contact');
 
             if (myConsent && partnerConsent) {
-                // 雙方都同意！解鎖顯示對方的 IG / TG / WhatsApp
                 pendingBox.classList.add('hidden');
                 unlockedBox.classList.remove('hidden');
-                const p = activeMatch.partner;
-                const handleStr = p.contact_handle ? `${p.contact_platform}：${p.contact_handle}` : `${p.contact_platform} (對方尚未填寫帳號)`;
-                document.getElementById('unlocked-partner-contact').textContent = handleStr;
+                contactEl.textContent = '正在安全取得對方聯絡方式...';
+                const handleStr = await fetchUnlockedContact(activeMatch.id);
+                if (handleStr) {
+                    contactEl.textContent = handleStr;
+                } else {
+                    contactEl.textContent = '解鎖成功，但未能取得聯絡方式（請確認已部署 get_unlocked_contact RPC）';
+                }
             } else {
                 pendingBox.classList.remove('hidden');
                 unlockedBox.classList.add('hidden');
+                contactEl.textContent = '-';
 
                 if (myConsent && !partnerConsent) {
                     descEl.innerHTML = '<span class="text-violet-700 font-semibold">✅ 你已同意交換！正在等待對方按下同意...</span>';
