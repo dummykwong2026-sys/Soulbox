@@ -53,15 +53,6 @@
         #matches-list.is-refreshing { opacity: 0.55; pointer-events: none; }
         .refresh-spin { animation: bb-spin 0.8s linear infinite; }
         @keyframes bb-spin { to { transform: rotate(360deg); } }
-        .app-bottom-nav {
-            position: fixed; left: 50%; transform: translateX(-50%); bottom: 0;
-            width: 100%; max-width: 480px; z-index: 40;
-            padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
-            background: rgba(255,255,255,0.92); backdrop-filter: blur(16px);
-            border-top: 1px solid rgba(226,232,240,0.9);
-            box-shadow: 0 -4px 20px rgba(15,23,42,0.06);
-        }
-        #dashboard-container { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
         .glass-card {
             background: rgba(255, 255, 255, 0.9);
             backdrop-filter: blur(16px);
@@ -107,9 +98,9 @@
         }
     </style>
 </head>
-<body class="flex items-center justify-center p-3 sm:p-6 text-slate-800 safe-pad">
+<body class="text-slate-800 safe-pad min-h-[100dvh]">
 
-    <div class="w-full max-w-xl">
+    <div class="w-full max-w-xl mx-auto px-3 py-4 sm:py-6">
         <!-- 品牌 Logo 區塊 -->
         <div class="text-center mb-4">
             <div class="inline-flex items-center justify-center w-11 h-11 rounded-2xl bg-gradient-to-tr from-pink-500 to-violet-600 text-white shadow-lg shadow-pink-500/30 mb-1.5">
@@ -131,20 +122,7 @@
             <i id="toast-icon" data-lucide="info" class="w-5 h-5 shrink-0 mt-0.5"></i>
             <span id="toast-message" class="leading-relaxed"></span>
         </div>
-
-        <nav id="app-bottom-nav" class="app-bottom-nav hidden">
-            <div class="grid grid-cols-2 gap-2">
-                <button type="button" id="bottom-nav-box" onclick="switchDashboardTab('box')"
-                    class="py-2.5 rounded-2xl text-xs font-bold flex flex-col items-center gap-0.5 bg-gradient-to-r from-pink-500 to-violet-600 text-white shadow">
-                    <i data-lucide="gift" class="w-5 h-5"></i><span>盲約</span>
-                </button>
-                <button type="button" id="bottom-nav-profile" onclick="switchDashboardTab('profile')"
-                    class="py-2.5 rounded-2xl text-xs font-semibold flex flex-col items-center gap-0.5 text-slate-600 bg-slate-50">
-                    <i data-lucide="user-round" class="w-5 h-5"></i><span>檔案</span>
-                </button>
-            </div>
-        </nav>
-        <!-- 頂部浮動 Toast -->
+<!-- 頂部浮動 Toast -->
         <div id="float-toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] max-w-[92vw] w-[420px] pointer-events-none opacity-0 translate-y-[-12px] transition-all duration-300">
             <div id="float-toast-inner" class="pointer-events-auto rounded-2xl shadow-xl border px-4 py-3 flex items-start gap-3 backdrop-blur-md">
                 <i id="float-toast-icon" data-lucide="info" class="w-5 h-5 shrink-0 mt-0.5"></i>
@@ -1599,32 +1577,28 @@
         let _confirmResolver = null;
 
         function showToast(message, type = 'info') {
-            // 只用頂部一個 float-toast，避免雙重提示
             const box = document.getElementById('toast-box');
-            if (box) {
-                box.classList.add('hidden');
-                box.style.display = 'none';
-            }
+            if (box) { box.classList.add('hidden'); box.style.display = 'none'; }
             const ft = document.getElementById('float-toast');
             const inner = document.getElementById('float-toast-inner');
             const fmsg = document.getElementById('float-toast-message');
             const ficon = document.getElementById('float-toast-icon');
             if (!ft || !inner || !fmsg || !ficon) return;
-            let innerCls = 'pointer-events-auto rounded-2xl shadow-xl border px-4 py-3 flex items-start gap-3 backdrop-blur-md ';
+            let cls = 'pointer-events-auto rounded-2xl shadow-xl border px-4 py-3 flex items-start gap-3 backdrop-blur-md ';
             if (type === 'error') {
-                innerCls += 'bg-red-50/95 text-red-800 border-red-200';
+                cls += 'bg-red-50/95 text-red-800 border-red-200';
                 ficon.setAttribute('data-lucide', 'alert-circle');
             } else if (type === 'success') {
-                innerCls += 'bg-emerald-50/95 text-emerald-800 border-emerald-200';
+                cls += 'bg-emerald-50/95 text-emerald-800 border-emerald-200';
                 ficon.setAttribute('data-lucide', 'check-circle-2');
             } else if (type === 'warning') {
-                innerCls += 'bg-amber-50/95 text-amber-900 border-amber-200';
+                cls += 'bg-amber-50/95 text-amber-900 border-amber-200';
                 ficon.setAttribute('data-lucide', 'alert-triangle');
             } else {
-                innerCls += 'bg-white/95 text-slate-800 border-slate-200';
+                cls += 'bg-white/95 text-slate-800 border-slate-200';
                 ficon.setAttribute('data-lucide', 'info');
             }
-            inner.className = innerCls;
+            inner.className = cls;
             fmsg.textContent = message;
             ft.style.opacity = '1';
             ft.style.transform = 'translate(-50%, 0)';
@@ -1633,7 +1607,7 @@
             if (window.lucide) lucide.createIcons();
         }
 
-        function hideToast()function hideToast() {
+        function hideToast() {
             const box = document.getElementById('toast-box');
             if (box) box.classList.add('hidden');
             const ft = document.getElementById('float-toast');
@@ -1695,27 +1669,23 @@
             hideToast();
             const isBox = tab === 'box';
             if (isBox && typeof forceShowDateLobby === 'function') forceShowDateLobby();
-            document.getElementById('tab-box-panel').classList.toggle('hidden', !isBox);
-            document.getElementById('tab-profile-panel').classList.toggle('hidden', isBox);
-            const boxBtn = document.getElementById('bottom-nav-box');
-            const profBtn = document.getElementById('bottom-nav-profile');
-            if (boxBtn && profBtn) {
-                boxBtn.className = isBox
-                    ? 'py-2.5 rounded-2xl text-xs font-bold flex flex-col items-center gap-0.5 bg-gradient-to-r from-pink-500 to-violet-600 text-white shadow'
-                    : 'py-2.5 rounded-2xl text-xs font-semibold flex flex-col items-center gap-0.5 text-slate-600 bg-slate-50';
-                profBtn.className = !isBox
-                    ? 'py-2.5 rounded-2xl text-xs font-bold flex flex-col items-center gap-0.5 bg-gradient-to-r from-pink-500 to-violet-600 text-white shadow'
-                    : 'py-2.5 rounded-2xl text-xs font-semibold flex flex-col items-center gap-0.5 text-slate-600 bg-slate-50';
-            }
-            // 頂部 tab 樣式（兼容）
+            const boxPanel = document.getElementById('tab-box-panel');
+            const profPanel = document.getElementById('tab-profile-panel');
+            if (boxPanel) boxPanel.classList.toggle('hidden', !isBox);
+            if (profPanel) profPanel.classList.toggle('hidden', isBox);
+
             const topBox = document.getElementById('nav-box-btn');
             const topProf = document.getElementById('nav-profile-btn');
-            if (topBox) topBox.className = isBox
-                ? 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-pink-500 to-violet-600 text-white shadow flex items-center justify-center gap-2 transition-all'
-                : 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-white/60 flex items-center justify-center gap-2 transition-all';
-            if (topProf) topProf.className = !isBox
-                ? 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-pink-500 to-violet-600 text-white shadow flex items-center justify-center gap-2 transition-all'
-                : 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-white/60 flex items-center justify-center gap-2 transition-all';
+            if (topBox) {
+                topBox.className = isBox
+                    ? 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-pink-500 to-violet-600 text-white shadow flex items-center justify-center gap-2 transition-all'
+                    : 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-white/60 flex items-center justify-center gap-2 transition-all';
+            }
+            if (topProf) {
+                topProf.className = !isBox
+                    ? 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-pink-500 to-violet-600 text-white shadow flex items-center justify-center gap-2 transition-all'
+                    : 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-white/60 flex items-center justify-center gap-2 transition-all';
+            }
             if (window.lucide) lucide.createIcons();
         }
 
@@ -1952,8 +1922,6 @@
 
                 document.getElementById('auth-card').classList.add('hidden');
                 document.getElementById('dashboard-container').classList.remove('hidden');
-                const _bn = document.getElementById('app-bottom-nav');
-                if (_bn) _bn.classList.remove('hidden');
                 cancelEditMode();
                 switchDashboardTab('box');
                 await loadMyMatches();
@@ -3354,8 +3322,6 @@
             document.getElementById('match-count-badge').classList.add('hidden');
 
             document.getElementById('dashboard-container').classList.add('hidden');
-            const _bn2 = document.getElementById('app-bottom-nav');
-            if (_bn2) _bn2.classList.add('hidden');
             document.getElementById('auth-card').classList.remove('hidden');
             switchTab('register');  // 返回註冊／登入首頁（預設註冊 tab）
             showToast('已安全登出，表單已清空。', 'info');
