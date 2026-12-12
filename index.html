@@ -118,6 +118,39 @@
             <span id="toast-message" class="leading-relaxed"></span>
         </div>
 
+        <!-- 頂部浮動 Toast -->
+        <div id="float-toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] max-w-[92vw] w-[420px] pointer-events-none opacity-0 translate-y-[-12px] transition-all duration-300">
+            <div id="float-toast-inner" class="pointer-events-auto rounded-2xl shadow-xl border px-4 py-3 flex items-start gap-3 backdrop-blur-md">
+                <i id="float-toast-icon" data-lucide="info" class="w-5 h-5 shrink-0 mt-0.5"></i>
+                <p id="float-toast-message" class="text-sm font-medium leading-relaxed flex-1"></p>
+                <button type="button" onclick="hideToast()" class="text-current/60 hover:text-current shrink-0 p-0.5" aria-label="關閉">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- 美觀確認對話框（取代原生 confirm） -->
+        <div id="confirm-modal" class="fixed inset-0 z-[110] hidden items-center justify-center p-4">
+            <div class="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onclick="resolveConfirm(false)"></div>
+            <div class="relative w-full max-w-sm bg-white rounded-3xl shadow-2xl border border-slate-100 p-5 sm:p-6">
+                <div class="flex items-start gap-3 mb-3">
+                    <div id="confirm-icon-wrap" class="w-10 h-10 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+                        <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h3 id="confirm-title" class="font-bold text-slate-800 text-base">請確認</h3>
+                        <p id="confirm-message" class="text-sm text-slate-600 mt-1 leading-relaxed"></p>
+                    </div>
+                </div>
+                <div class="flex gap-2.5 mt-5">
+                    <button type="button" onclick="resolveConfirm(false)"
+                        class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition-all">返回</button>
+                    <button type="button" id="confirm-ok-btn" onclick="resolveConfirm(true)"
+                        class="flex-1 py-2.5 rounded-xl bg-red-500 hover:bg-red-600 text-white text-sm font-bold shadow-sm transition-all">確認取消</button>
+                </div>
+            </div>
+        </div>
+
         <!-- ==================== 1. 未登入：註冊 / 登入主卡片 ==================== -->
         <div id="auth-card" class="glass-card rounded-3xl p-5 sm:p-8 shadow-xl shadow-slate-200/60">
             <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100/80 rounded-xl mb-6">
@@ -1515,28 +1548,105 @@
             document.getElementById('progress-bar').style.width = `${(step / 4) * 100}%`;
         }
 
+        let _toastTimer = null;
+        let _confirmResolver = null;
+
         function showToast(message, type = 'info') {
+            // 頁內提示條（兼容舊位置）
             const box = document.getElementById('toast-box');
             const msgEl = document.getElementById('toast-message');
             const iconEl = document.getElementById('toast-icon');
-            box.className = 'mb-4 p-3.5 rounded-xl text-xs sm:text-sm font-medium flex items-start gap-2.5 transition-all duration-300 shadow-sm ';
-            if (type === 'error') {
-                box.className += 'bg-red-50 text-red-700 border border-red-200';
-                iconEl.setAttribute('data-lucide', 'alert-circle');
-            } else if (type === 'success') {
-                box.className += 'bg-emerald-50 text-emerald-700 border border-emerald-200';
-                iconEl.setAttribute('data-lucide', 'check-circle');
-            } else {
-                box.className += 'bg-blue-50 text-blue-700 border border-blue-200';
-                iconEl.setAttribute('data-lucide', 'info');
+            if (box && msgEl && iconEl) {
+                box.className = 'mb-4 p-3.5 rounded-xl text-xs sm:text-sm font-medium flex items-start gap-2.5 transition-all duration-300 shadow-sm ';
+                if (type === 'error') {
+                    box.className += 'bg-red-50 text-red-700 border border-red-200';
+                    iconEl.setAttribute('data-lucide', 'alert-circle');
+                } else if (type === 'success') {
+                    box.className += 'bg-emerald-50 text-emerald-700 border border-emerald-200';
+                    iconEl.setAttribute('data-lucide', 'check-circle');
+                } else if (type === 'warning') {
+                    box.className += 'bg-amber-50 text-amber-800 border border-amber-200';
+                    iconEl.setAttribute('data-lucide', 'alert-triangle');
+                } else {
+                    box.className += 'bg-blue-50 text-blue-700 border border-blue-200';
+                    iconEl.setAttribute('data-lucide', 'info');
+                }
+                msgEl.textContent = message;
+                box.classList.remove('hidden');
             }
-            msgEl.textContent = message;
-            box.classList.remove('hidden');
+
+            // 頂部浮動 Toast（更醒目）
+            const ft = document.getElementById('float-toast');
+            const inner = document.getElementById('float-toast-inner');
+            const fmsg = document.getElementById('float-toast-message');
+            const ficon = document.getElementById('float-toast-icon');
+            if (ft && inner && fmsg && ficon) {
+                let innerCls = 'pointer-events-auto rounded-2xl shadow-xl border px-4 py-3 flex items-start gap-3 backdrop-blur-md ';
+                if (type === 'error') {
+                    innerCls += 'bg-red-50/95 text-red-800 border-red-200';
+                    ficon.setAttribute('data-lucide', 'alert-circle');
+                } else if (type === 'success') {
+                    innerCls += 'bg-emerald-50/95 text-emerald-800 border-emerald-200';
+                    ficon.setAttribute('data-lucide', 'check-circle-2');
+                } else if (type === 'warning') {
+                    innerCls += 'bg-amber-50/95 text-amber-900 border-amber-200';
+                    ficon.setAttribute('data-lucide', 'alert-triangle');
+                } else {
+                    innerCls += 'bg-white/95 text-slate-800 border-slate-200';
+                    ficon.setAttribute('data-lucide', 'info');
+                }
+                inner.className = innerCls;
+                fmsg.textContent = message;
+                ft.style.opacity = '1';
+                ft.style.transform = 'translate(-50%, 0)';
+                clearTimeout(_toastTimer);
+                _toastTimer = setTimeout(() => hideToast(), type === 'error' ? 6000 : 4000);
+            }
             if (window.lucide) lucide.createIcons();
         }
 
         function hideToast() {
-            document.getElementById('toast-box').classList.add('hidden');
+            const box = document.getElementById('toast-box');
+            if (box) box.classList.add('hidden');
+            const ft = document.getElementById('float-toast');
+            if (ft) {
+                ft.style.opacity = '0';
+                ft.style.transform = 'translate(-50%, -12px)';
+            }
+            clearTimeout(_toastTimer);
+        }
+
+        /** 美觀確認框（Promise）；取代 window.confirm */
+        function confirmDialog({ title = '請確認', message = '', confirmText = '確認', cancelText = '返回', danger = true } = {}) {
+            return new Promise((resolve) => {
+                _confirmResolver = resolve;
+                const modal = document.getElementById('confirm-modal');
+                document.getElementById('confirm-title').textContent = title;
+                document.getElementById('confirm-message').textContent = message;
+                const ok = document.getElementById('confirm-ok-btn');
+                ok.textContent = confirmText;
+                ok.className = danger
+                    ? 'flex-1 py-2.5 rounded-xl bg-red-500 hover:bg-red-600 text-white text-sm font-bold shadow-sm transition-all'
+                    : 'flex-1 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-bold shadow-sm transition-all';
+                const cancelBtn = modal.querySelector('button[onclick="resolveConfirm(false)"]');
+                if (cancelBtn) cancelBtn.textContent = cancelText;
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                if (window.lucide) lucide.createIcons();
+            });
+        }
+
+        function resolveConfirm(ok) {
+            const modal = document.getElementById('confirm-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+            if (_confirmResolver) {
+                const r = _confirmResolver;
+                _confirmResolver = null;
+                r(!!ok);
+            }
         }
 
         function switchTab(tab) {
@@ -1903,9 +2013,30 @@
                 myMatchesList = realMatches.filter(m => m.status !== 'cancelled' && !m.is_demo);
                 forceShowDateLobby();
                 renderMatchesList();
+                subscribeMyMatchesRealtime();
             } catch (err) {
                 console.error('載入配對列表錯誤:', err);
                 listEl.innerHTML = `<p class="text-xs text-red-500 text-center py-3">請確認已在 Supabase 執行包含 matches 與 messages 資料表的最新 SQL 腳本。</p>`;
+            }
+        }
+
+        let matchesRealtimeChannel = null;
+        function subscribeMyMatchesRealtime() {
+            if (!currentUserProfile || matchesRealtimeChannel) return;
+            try {
+                matchesRealtimeChannel = supabaseClient
+                    .channel('my-matches-status')
+                    .on('postgres_changes', { event: '*', schema: 'public', table: 'matches' }, (payload) => {
+                        const row = payload.new || payload.old;
+                        if (!row) return;
+                        const uid = currentUserProfile.id;
+                        if (row.user_a !== uid && row.user_b !== uid) return;
+                        // 對方取消或狀態變更 → 重新載入
+                        loadMyMatches();
+                    })
+                    .subscribe();
+            } catch (e) {
+                console.warn('matches realtime', e);
             }
         }
 
@@ -2104,7 +2235,7 @@
             }
         }
 
-        /** 結束目前／指定盲盒配對，騰出抽盒名額 */
+        /** 結束／取消盲約：先美觀確認；寫入 cancelled 讓對方重新整理後唔再見「已確認」 */
         async function endActiveMatch(matchId) {
             const targetId = matchId || (activeMatch && activeMatch.id);
             if (!targetId || !currentUserProfile) return;
@@ -2113,29 +2244,47 @@
             if (!match) return;
 
             const name = (match.partner && match.partner.nickname) || '對方';
-            if (!confirm(`確定結束與「${name}」的盲約提案？結束後可再拆新盲盒。`)) return;
+            const isWaiting = match.status === 'waiting' || match.status === 'confirmed';
+            const ok = await confirmDialog({
+                title: isWaiting ? '取消已確認的盲約？' : '結束此盲約提案？',
+                message: isWaiting
+                    ? `你同「${name}」已互相確認參加。取消後對方亦會睇到呢次盲約已取消，雙方可以再拆新盲盒。確定要取消？`
+                    : `確定結束與「${name}」的盲約？結束後可再拆新盲盒。`,
+                confirmText: isWaiting ? '確定取消盲約' : '確定結束',
+                cancelText: '我再想想',
+                danger: true
+            });
+            if (!ok) {
+                showToast('已保留呢次盲約。', 'info');
+                return;
+            }
 
             try {
-                if (match.is_demo) {
+                if (match.partner && match.partner.id) rememberPastPartner(match.partner.id);
+
+                if (match.is_demo || match.is_local) {
                     myMatchesList = myMatchesList.filter(m => m.id !== targetId);
                 } else {
+                    // 用 status=cancelled（唔 delete），對方 load 會同步消失／唔再顯示已確認
                     const { error } = await supabaseClient
                         .from('matches')
-                        .delete()
+                        .update({ status: 'cancelled' })
                         .eq('id', targetId);
-                    if (error) throw error;
+                    if (error) {
+                        // 後備：嘗試 delete
+                        const { error: delErr } = await supabaseClient.from('matches').delete().eq('id', targetId);
+                        if (delErr) throw error;
+                    }
                     myMatchesList = myMatchesList.filter(m => m.id !== targetId);
                 }
 
-                if (activeMatch && activeMatch.id === targetId) {
-                    closeChatroom();
-                }
+                if (activeMatch && activeMatch.id === targetId) closeChatroom();
                 renderMatchesList();
                 updateDrawSlotUI();
-                showToast('已結束該盲約，名額已釋放。', 'success');
+                showToast(isWaiting ? '已取消盲約。對方重新整理後會睇到已取消。' : '已結束該盲約，名額已釋放。', 'success');
             } catch (err) {
                 console.error('結束配對失敗:', err);
-                showToast(`結束失敗：${err.message}`, 'error');
+                showToast(`取消失敗：${err.message}`, 'error');
             }
         }
 
