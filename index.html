@@ -1967,6 +1967,9 @@
                 const realMatches = [];
 
                 if (matches && matches.length > 0) {
+                    // 開 app／重新整理時：只畀被動方提示（唔影響抽盒方）
+                    notifyPassiveMatchEvents(matches);
+
                     const partnerIds = [...new Set(matches.map(m => m.user_a === currentUserProfile.id ? m.user_b : m.user_a).filter(Boolean))];
                     const partnerMap = {};
                     if (partnerIds.length) {
@@ -2042,7 +2045,46 @@
         }
 
         let matchesRealtimeChannel = null;
-        const notifiedMatchEvents = new Set();
+
+        function notifKey(kind, matchId) {
+            return `bb_notif_${kind}_${matchId}`;
+        }
+        function hasNotified(kind, matchId) {
+            try { return localStorage.getItem(notifKey(kind, matchId)) === '1'; } catch (_) { return false; }
+        }
+        function markNotified(kind, matchId) {
+            try { localStorage.setItem(notifKey(kind, matchId), '1'); } catch (_) {}
+        }
+
+        /**
+         * 只提示「被動一方」：
+         * - 配對成功：我是 user_b（被抽中），不是自己抽盒嗰方
+         * - 被取消：status=cancelled 且 cancelled_by 不是我
+         * 抽盒方已有自己的成功 toast，唔重覆。
+         */
+        function notifyPassiveMatchEvents(matches) {
+            if (!currentUserProfile || !matches) return;
+            const uid = currentUserProfile.id;
+            (matches || []).forEach(m => {
+                if (!m || !m.id) return;
+                // 被動收到新配對（待回覆）
+                if (m.user_b === uid && m.user_a !== uid && m.status !== 'cancelled') {
+                    if (!hasNotified('match', m.id)) {
+                        markNotified('match', m.id);
+                        showToast('🎉 恭喜！有人同你成功配對盲約，請到「我的盲約提案」回覆參加或不參加。', 'success');
+                    }
+                }
+                // 被人取消
+                if (m.status === 'cancelled') {
+                    const byMe = m.cancelled_by && m.cancelled_by === uid;
+                    if (!byMe && !hasNotified('cancel', m.id)) {
+                        markNotified('cancel', m.id);
+                        // 自己抽盒後對方取消，或自己被抽後對方取消 → 都要知
+                        showToast('⚠️ 對方已取消呢次盲約。名額已釋放，你可以再抽新盲盒。', 'warning');
+                    }
+                }
+            });
+        }
 
         function subscribeMyMatchesRealtime() {
             if (!currentUserProfile || matchesRealtimeChannel) return;
@@ -2055,28 +2097,12 @@
                         if (!row) return;
                         if (row.user_a !== uid && row.user_b !== uid) return;
 
-                        // 新配對：我係被抽中嗰方（user_b 且唔係自己抽）
+                        // 即時：只通知被動方
                         if (payload.eventType === 'INSERT' && payload.new) {
-                            const m = payload.new;
-                            const key = 'ins-' + m.id;
-                            if (!notifiedMatchEvents.has(key) && m.user_b === uid && m.user_a !== uid) {
-                                notifiedMatchEvents.add(key);
-                                showToast('🎉 恭喜！有人同你成功配對盲約，請到「我的盲約提案」回覆參加或不參加。', 'success');
-                            }
+                            notifyPassiveMatchEvents([payload.new]);
                         }
-
-                        // 被取消：狀態變 cancelled，而且唔係自己取消
-                        if (payload.eventType === 'UPDATE' && payload.new && payload.old) {
-                            const m = payload.new;
-                            const wasActive = payload.old.status !== 'cancelled';
-                            if (wasActive && m.status === 'cancelled') {
-                                const key = 'can-' + m.id + '-' + (m.cancelled_at || Date.now());
-                                const cancelledByMe = m.cancelled_by === uid;
-                                if (!cancelledByMe && !notifiedMatchEvents.has(key)) {
-                                    notifiedMatchEvents.add(key);
-                                    showToast('⚠️ 對方已取消呢次盲約。名額已釋放，你可以再抽新盲盒。', 'warning');
-                                }
-                            }
+                        if (payload.eventType === 'UPDATE' && payload.new) {
+                            notifyPassiveMatchEvents([payload.new]);
                         }
 
                         await loadMyMatches();
