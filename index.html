@@ -4,6 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>BlindBox Match | 交友盲盒 - 靈魂配對註冊</title>
+    <!-- PWA 設定與手機主畫面圖示支援 -->
+    <link rel="manifest" href="./manifest.json">
+    <meta name="theme-color" content="#8b5cf6">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="BlindBox">
+    <link rel="apple-touch-icon" href="./icon.svg">
+    <link rel="icon" type="image/svg+xml" href="./icon.svg">
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -41,6 +49,12 @@
                 BlindBox Match
             </h1>
             <p class="text-xs text-slate-500 mt-0.5">AI 靈魂契合度分析 · 拆開你的專屬緣分盲盒</p>
+            <!-- PWA 一鍵安裝按鈕 (支援的瀏覽器會自動顯示) -->
+            <button type="button" id="pwa-install-btn" onclick="installPWA()"
+                class="hidden mt-2.5 mx-auto inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/90 hover:bg-white text-violet-700 border border-violet-200 text-xs font-semibold shadow-sm transition-all">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span>安裝 BlindBox 到手機桌面</span>
+            </button>
         </div>
 
         <!-- 訊息提示框 -->
@@ -61,8 +75,8 @@
                 </button>
             </div>
 
-            <!-- ==================== 3 步驟註冊表單 ==================== -->
-            <form id="register-form">
+            <!-- ==================== 4 步驟註冊表單 ==================== -->
+            <form id="register-form" novalidate>
                 <!-- 步驟進度條 -->
                 <div class="mb-6">
                     <div class="flex justify-between text-[11px] sm:text-xs font-semibold text-slate-500 mb-2">
@@ -986,7 +1000,21 @@
             e.preventDefault();
             hideToast();
 
-            // 檢查是否已完成活體自拍
+            // 1. 檢查步驟 1~3 的必填欄位是否有遺漏 (避免隱藏欄位導致靜默卡死)
+            for (let stepNum of [1, 2, 3]) {
+                const stepEl = document.getElementById(`step-${stepNum}`);
+                const reqInputs = stepEl.querySelectorAll('input[required], select[required], textarea[required]');
+                for (let inp of reqInputs) {
+                    if (!inp.value || !inp.value.trim()) {
+                        updateStepUI(stepNum);
+                        showToast(`請先填寫第 ${stepNum} 步的必填欄位！`, 'error');
+                        setTimeout(() => inp.focus(), 100);
+                        return;
+                    }
+                }
+            }
+
+            // 2. 檢查是否已完成活體自拍
             if (!capturedSelfieBlob) {
                 showToast('請先開啟鏡頭並拍攝一張符合姿勢指令的真人認證自拍！', 'error');
                 return;
@@ -1116,8 +1144,14 @@
                 if (error) throw error;
 
                 if (!data) {
-                    const { data: { user } } = await supabaseClient.auth.getUser();
-                    const meta = user?.user_metadata || {};
+                    // 先向伺服器端驗證此 Session 的 User 是否依然存在 (避免已刪除的舊帳號殘留緩存)
+                    const { data: { user }, error: userErr } = await supabaseClient.auth.getUser();
+                    if (userErr || !user) {
+                        await supabaseClient.auth.signOut();
+                        return;
+                    }
+
+                    const meta = user.user_metadata || {};
                     const fallbackProfile = {
                         id: userId,
                         nickname: meta.nickname || '神秘盲盒用戶',
@@ -1154,6 +1188,11 @@
                 cancelEditMode();
             } catch (err) {
                 console.error('讀取檔案詳細錯誤:', err);
+                // 若為外鍵錯誤，代表瀏覽器殘留已刪除帳號的舊憑證，自動清除並重置
+                if (err.message && err.message.includes('profiles_id_fkey')) {
+                    await supabaseClient.auth.signOut();
+                    return;
+                }
                 showToast(`讀取檔案失敗 (${err.message || err.code || '未知錯誤'})`, 'error');
             }
         }
@@ -1352,6 +1391,33 @@
                 await loadUserProfile(session.user.id);
             }
         });
+
+        // ==================== PWA Service Worker 註冊與安裝提示 ====================
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .then(reg => console.log('PWA Service Worker 註冊成功:', reg.scope))
+                    .catch(err => console.warn('PWA Service Worker 註冊失敗:', err));
+            });
+        }
+
+        let deferredPrompt = null;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            const installBtn = document.getElementById('pwa-install-btn');
+            if (installBtn) installBtn.classList.remove('hidden');
+        });
+
+        async function installPWA() {
+            if (!deferredPrompt) return;
+            deferredPrompt.prompt();
+            const { outcome } = await deferredPrompt.userChoice;
+            if (outcome === 'accepted') {
+                document.getElementById('pwa-install-btn').classList.add('hidden');
+            }
+            deferredPrompt = null;
+        }
     </script>
 </body>
 </html>
