@@ -78,6 +78,11 @@
         }
         /* 聊天室在手機用動態高度，減少鍵盤彈出時移位 */
         #chatroom-view {
+            display: none !important;
+            visibility: hidden !important;
+            pointer-events: none !important;
+            height: 0 !important;
+            overflow: hidden !important;
             height: min(580px, calc(100dvh - 140px));
         }
         /* 安全區（瀏海 / 底部手勢條） */
@@ -161,7 +166,7 @@
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-slate-600 mb-1">出生年份 *</label>
-                            <select id="reg-birth-year" required
+                            <select id="reg-birth-year" required onchange="onRegGenderOrYearChange()"
                                 class="w-full px-3 py-2.5 bg-white/90 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/50">
                             </select>
                         </div>
@@ -170,25 +175,20 @@
                     <div class="grid grid-cols-2 gap-3">
                         <div>
                             <label class="block text-xs font-semibold text-slate-600 mb-1">你的性別 *</label>
-                            <select id="reg-gender" required
+                            <select id="reg-gender" required onchange="onRegGenderOrYearChange()"
                                 class="w-full px-3 py-2.5 bg-white/90 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/50">
                                 <option value="" disabled selected>請選擇</option>
                                 <option value="男">男 🙋🏻‍♂️</option>
                                 <option value="女">女 🙋🏻‍♀️</option>
-                                <option value="非二元性別">非二元性別 🌈</option>
                             </select>
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-slate-600 mb-1">性取向 *</label>
-                            <select id="reg-orientation" required onchange="toggleOtherInput('reg-orientation', 'reg-orientation-other')"
+                            <select id="reg-orientation" required
                                 class="w-full px-3 py-2.5 bg-white/90 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/50">
-                                <option value="" disabled selected>請選擇</option>
-                                <option value="異性戀">異性戀</option>
-                                <option value="同性戀">同性戀</option>
-                                <option value="雙性戀">雙性戀</option>
-                                <option value="泛性戀">泛性戀</option>
-                                <option value="other">其他 (自行輸入)</option>
+                                <option value="異性戀" selected>異性戀</option>
                             </select>
+                            <p class="text-[10px] text-slate-400 mt-1">暫時只開放異性戀配對</p>
                         </div>
                     </div>
                     <input type="text" id="reg-orientation-other" placeholder="請輸入你的性取向..."
@@ -201,8 +201,8 @@
                                 class="w-full px-3 py-2.5 bg-white/90 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/50">
                                 <option value="女">女生</option>
                                 <option value="男">男生</option>
-                                <option value="不限性別">不限性別，靈魂契合最重要</option>
                             </select>
+                            <p class="text-[10px] text-slate-400 mt-1">會跟你的性別自動預設為相反</p>
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-slate-600 mb-1">期望對象年齡範圍 *</label>
@@ -865,20 +865,15 @@
                             <label class="block text-xs font-semibold text-slate-600 mb-1">你的性別 *</label>
                             <select id="edit-gender" required
                                 class="w-full px-3 py-2 bg-white/90 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none">
-                                <option value="男">男 🙋🏻‍♂️</option>
-                                <option value="女">女 🙋🏻‍♀️</option>
-                                <option value="非二元性別">非二元性別 🌈</option>
+                                <option value="男">男</option>
+                                <option value="女">女</option>
                             </select>
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-slate-600 mb-1">性取向 *</label>
-                            <select id="edit-orientation" required onchange="toggleOtherInput('edit-orientation', 'edit-orientation-other')"
+                            <select id="edit-orientation" required
                                 class="w-full px-3 py-2 bg-white/90 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none">
-                                <option value="異性戀">異性戀</option>
-                                <option value="同性戀">同性戀</option>
-                                <option value="雙性戀">雙性戀</option>
-                                <option value="泛性戀">泛性戀</option>
-                                <option value="other">其他 (自行輸入)</option>
+                                <option value="異性戀" selected>異性戀</option>
                             </select>
                         </div>
                     </div>
@@ -892,7 +887,6 @@
                                 class="w-full px-3 py-2 bg-white/90 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none">
                                 <option value="女">女生</option>
                                 <option value="男">男生</option>
-                                <option value="不限性別">不限性別，靈魂契合最重要</option>
                             </select>
                         </div>
                         <div>
@@ -1065,7 +1059,13 @@
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">可約時間 *（配對用）</label>
+                        <div class="flex items-center justify-between gap-2 flex-wrap mb-1">
+                            <label class="block text-xs font-semibold text-slate-600">可約時間 *（配對用）</label>
+                            <div class="flex gap-2 text-[11px]">
+                                <button type="button" onclick="setAllChips('.edit-avail-cb', true)" class="text-violet-700 font-semibold hover:underline">全選</button>
+                                <button type="button" onclick="setAllChips('.edit-avail-cb', false)" class="text-slate-500 font-semibold hover:underline">全不選</button>
+                            </div>
+                        </div>
                         <div id="edit-availability-chips" class="flex flex-wrap gap-2">
                             <label class="cursor-pointer"><input type="checkbox" class="hidden chip-checkbox edit-avail-cb" value="平日午膳"><span class="inline-block px-3 py-1.5 rounded-full border border-slate-200 bg-white text-xs text-slate-600 transition-all">平日午膳</span></label>
                             <label class="cursor-pointer"><input type="checkbox" class="hidden chip-checkbox edit-avail-cb" value="平日晚上"><span class="inline-block px-3 py-1.5 rounded-full border border-slate-200 bg-white text-xs text-slate-600 transition-all">平日晚上</span></label>
@@ -1078,7 +1078,13 @@
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">飲食喜好 *（可多選）</label>
+                        <div class="flex items-center justify-between gap-2 flex-wrap mb-1">
+                            <label class="block text-xs font-semibold text-slate-600">飲食喜好 *（可多選）</label>
+                            <div class="flex gap-2 text-[11px]">
+                                <button type="button" onclick="setAllChips('.edit-food-cb', true)" class="text-amber-800 font-semibold hover:underline">全選</button>
+                                <button type="button" onclick="setAllChips('.edit-food-cb', false)" class="text-slate-500 font-semibold hover:underline">全不選</button>
+                            </div>
+                        </div>
                         <div id="edit-food-chips" class="flex flex-wrap gap-2">
                             <label class="cursor-pointer"><input type="checkbox" class="hidden chip-checkbox edit-food-cb" value="港式茶記"><span class="inline-block px-3 py-1.5 rounded-full border border-slate-200 bg-white text-xs text-slate-600 transition-all">港式茶記</span></label>
                             <label class="cursor-pointer"><input type="checkbox" class="hidden chip-checkbox edit-food-cb" value="Cafe"><span class="inline-block px-3 py-1.5 rounded-full border border-slate-200 bg-white text-xs text-slate-600 transition-all">Cafe / 咖啡</span></label>
@@ -1164,10 +1170,67 @@
             document.querySelectorAll(cls).forEach(cb => { cb.checked = set.has(cb.value); });
         }
 
+        function setAllChips(selector, checked) {
+            document.querySelectorAll(selector).forEach(cb => { cb.checked = !!checked; });
+        }
+
+        /** 註冊：性別 → 相反尋找；年齡預設依性別不同 */
+        function onRegGenderOrYearChange() {
+            const genderEl = document.getElementById('reg-gender');
+            const looking = document.getElementById('reg-looking-for');
+            const gender = genderEl ? genderEl.value : '';
+            if (looking) {
+                if (gender === '男') looking.value = '女';
+                else if (gender === '女') looking.value = '男';
+            }
+
+            const by = parseInt(document.getElementById('reg-birth-year')?.value, 10);
+            if (Number.isFinite(by) && by > 1900) {
+                const age = new Date().getFullYear() - by;
+                const amin = document.getElementById('reg-age-min');
+                const amax = document.getElementById('reg-age-max');
+                if (amin && amax && age >= 18 && age <= 100) {
+                    if (gender === '女') {
+                        // 女生：自己 −5 ～ 自己 +5（最小 18）
+                        amin.value = Math.max(18, age - 5);
+                        amax.value = Math.min(80, age + 5);
+                    } else {
+                        // 男生：自己 −10 ～ 同年（最小 18）
+                        amin.value = Math.max(18, age - 10);
+                        amax.value = Math.min(80, age);
+                    }
+                }
+            }
+        }
+        // 保險：直接綁定 change（唔單靠 inline onchange）
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('reg-gender')?.addEventListener('change', onRegGenderOrYearChange);
+            document.getElementById('reg-birth-year')?.addEventListener('change', onRegGenderOrYearChange);
+        });
+
         function overlapSlots(a, b) {
             const sa = new Set(a || []);
             return (b || []).filter(x => sa.has(x));
         }
+
+        /** 時段優先級：夜晚優先，冇先用中午／下午 */
+        function preferEveningSlots(slots) {
+            const list = slots || [];
+            const evening = list.filter(s => /晚|夜/.test(s));
+            if (evening.length) return evening;
+            return list;
+        }
+
+        function pickPreferredMeetingSlot(overlap) {
+            const preferred = preferEveningSlots(overlap);
+            // 在 preferred 內再按固定優先序
+            const order = ['平日晚上','週五夜晚','週六晚上','週日晚上','週六下午','週日brunch','平日午膳'];
+            for (const o of order) {
+                if (preferred.includes(o)) return o;
+            }
+            return preferred[0] || overlap[0];
+        }
+
 
         /** 可約時段 → 建議見面鐘點（雙方可清楚知道幾點） */
         const SLOT_CLOCK_MAP = {
@@ -1371,6 +1434,12 @@
             regYearSelect.appendChild(new Option(labelText, y, y === 1998, y === 1998));
             editYearSelect.appendChild(new Option(labelText, y));
         }
+        // 預設年齡範圍跟預設出生年（1998）
+        if (typeof onRegGenderOrYearChange === 'function') onRegGenderOrYearChange();
+        else {
+            // 函式可能較後定義：延遲執行
+            setTimeout(() => { try { onRegGenderOrYearChange(); } catch(_){} }, 0);
+        }
 
         // Supabase 連線設定
         const SUPABASE_URL = 'https://qfgsznciihoaivydwewg.supabase.co';
@@ -1487,6 +1556,7 @@
         function switchDashboardTab(tab) {
             hideToast();
             const isBox = tab === 'box';
+            if (isBox) forceShowDateLobby();
             document.getElementById('tab-box-panel').classList.toggle('hidden', !isBox);
             document.getElementById('tab-profile-panel').classList.toggle('hidden', isBox);
 
@@ -1553,7 +1623,7 @@
             const payload = {
                 nickname: document.getElementById('reg-nickname').value.trim(),
                 gender: document.getElementById('reg-gender').value,
-                sexual_orientation: getFinalValue('reg-orientation', 'reg-orientation-other'),
+                sexual_orientation: '異性戀',
                 looking_for: document.getElementById('reg-looking-for').value,
                 birth_year: parseInt(document.getElementById('reg-birth-year').value, 10),
                 preferred_age_min: parseInt(document.getElementById('reg-age-min').value, 10),
@@ -1679,7 +1749,7 @@
                         nickname: meta.nickname || '神秘盲盒用戶',
                         gender: meta.gender || '未設定',
                         sexual_orientation: meta.sexual_orientation || '未設定',
-                        looking_for: meta.looking_for || '不限性別',
+                        looking_for: meta.looking_for || '女',
                         birth_year: meta.birth_year || 1998,
                         preferred_age_min: meta.preferred_age_min || 18,
                         preferred_age_max: meta.preferred_age_max || 50,
@@ -1763,8 +1833,6 @@
 
                 if (error) throw error;
 
-                // 保留本地模擬測試配對 (若資料庫尚無其他真實用戶時)
-                const demoMatches = myMatchesList.filter(m => m.is_demo);
                 const realMatches = [];
 
                 if (matches && matches.length > 0) {
@@ -1832,8 +1900,8 @@
                 }
 
                 // 已取消嘅唔顯示喺大廳（但仍計入歷史，避免再配同一人）
-                const visible = realMatches.filter(m => m.status !== 'cancelled');
-                myMatchesList = [...demoMatches.filter(m => m.status !== 'cancelled'), ...visible];
+                myMatchesList = realMatches.filter(m => m.status !== 'cancelled' && !m.is_demo);
+                forceShowDateLobby();
                 renderMatchesList();
             } catch (err) {
                 console.error('載入配對列表錯誤:', err);
@@ -2111,7 +2179,7 @@
                 const myFood = currentUserProfile.food_preferences || [];
                 const validCandidates = (candidates || []).filter(c => {
                     if (existingPartnerIds.has(c.id)) return false;
-                    if (currentUserProfile.looking_for !== '不限性別' && c.gender !== currentUserProfile.looking_for) return false;
+                    if (!currentUserProfile.looking_for || c.gender !== currentUserProfile.looking_for) return false;
                     const cAge = currentYr - c.birth_year;
                     if (cAge < currentUserProfile.preferred_age_min || cAge > currentUserProfile.preferred_age_max) return false;
                     const ov = overlapSlots(myAvail, c.availability || []);
@@ -2154,7 +2222,7 @@
                     });
                     const bestPartner = validCandidates[0];
                     const slots = overlapSlots(myAvail, bestPartner.availability || []);
-                    const meetingSlot = slots[0];
+                    const meetingSlot = pickPreferredMeetingSlot(slots);
                     const meetingDate = pickMeetingDate(meetingSlot);
                     const meetingLabel = formatMeetingLabel(meetingSlot);
                     const fullAppt = formatFullAppointment(meetingSlot, meetingDate.display);
@@ -2250,43 +2318,8 @@
                     renderMatchesList();
                     showToast(`🎉 配對成功！${restaurant.name} · ${fullAppt}。請回覆是否參加。`, 'success');
                 } else {
-                    // Demo 對象（時間沿用用戶 availability）
-                    const demoId = 'demo-soulmate-' + Date.now();
-                    const isLookingMale = currentUserProfile.looking_for === '男';
-                    const meetingSlot = myAvail[0];
-                    const meetingDate = pickMeetingDate(meetingSlot);
-                    const meetingLabel = formatMeetingLabel(meetingSlot);
-                    const fullAppt = formatFullAppointment(meetingSlot, meetingDate.display);
-                    const restaurant = restaurants[Math.floor(Math.random() * restaurants.length)];
-                    const demoPartner = {
-                        id: demoId,
-                        nickname: isLookingMale ? '阿樂 Leo (體驗對象)' : 'Chloe 晴晴 (體驗對象)',
-                        gender: isLookingMale ? '男' : '女',
-                        birth_year: 1998,
-                        district: currentUserProfile.district || '油尖旺區',
-                        mbti: 'ENFP',
-                        dating_purpose: currentUserProfile.dating_purpose,
-                        bio: '體驗盲約流程用',
-                        availability: myAvail
-                    };
-                    const demoMatch = {
-                        id: demoId,
-                        user_a: currentUserProfile.id,
-                        user_b: demoId,
-                        compatibility_score: 90,
-                        meeting_slot: meetingSlot,
-                        meeting_date: meetingDate.date,
-                        meeting_date_display: meetingDate.display,
-                        user_a_rsvp: 'pending',
-                        user_b_rsvp: 'pending',
-                        status: 'pending',
-                        partner: demoPartner,
-                        restaurant,
-                        is_demo: true
-                    };
-                    myMatchesList.unshift(demoMatch);
-                    renderMatchesList();
-                    showToast('目前未有時間／飲食重疊的真人對象。已開 Demo 盲約（含日子與時間）供你試流程；或到檔案改可約時間／飲食喜好。', 'info');
+                    showToast('暫時未找到合適對象。可嘗試放寬可約時間或飲食喜好後再試。', 'info');
+                    updateDrawSlotUI();
                 }
             } catch (err) {
                 console.error('抽盲盒錯誤:', err);
@@ -2362,37 +2395,39 @@
             }
         }
 
-        // 開啟專屬聊天室
+        /** 聊天室已停用：雙方只見盲約提案（餐廳／日子／參加／不參加） */
+        function forceShowDateLobby() {
+            const chat = document.getElementById('chatroom-view');
+            const lobby = document.getElementById('box-lobby-view');
+            if (chat) {
+                chat.classList.add('hidden');
+                chat.style.setProperty('display', 'none', 'important');
+                chat.style.visibility = 'hidden';
+                chat.style.height = '0';
+                chat.style.overflow = 'hidden';
+                chat.style.pointerEvents = 'none';
+                chat.setAttribute('aria-hidden', 'true');
+            }
+            if (lobby) {
+                lobby.classList.remove('hidden');
+                lobby.style.removeProperty('display');
+                lobby.style.visibility = '';
+            }
+        }
+
         async function openChatroom(matchId) {
-            const match = myMatchesList.find(m => m.id === matchId);
-            if (!match) return;
-            activeMatch = match;
-
-            const p = match.partner;
-            const age = new Date().getFullYear() - (p.birth_year || 1998);
-
-            document.getElementById('chat-partner-name').textContent = p.nickname;
-            document.getElementById('chat-partner-mbti').textContent = p.mbti;
-            document.getElementById('chat-match-score').textContent = `基礎契合度 ${match.compatibility_score}%`;
-            document.getElementById('chat-partner-meta').textContent = `${p.gender} · ${age}歲 · ${p.district} · ${p.dating_purpose}`;
-
-            document.getElementById('box-lobby-view').classList.add('hidden');
-            document.getElementById('chatroom-view').classList.remove('hidden');
-
-            updateContactExchangeUI();
-            await loadChatMessages();
-            subscribeToMatchRealtime(match);
-            if (window.lucide) lucide.createIcons();
+            console.info('chatroom disabled', matchId);
+            forceShowDateLobby();
+            return;
         }
 
         function closeChatroom() {
             if (realtimeChannel) {
-                supabaseClient.removeChannel(realtimeChannel);
+                try { supabaseClient.removeChannel(realtimeChannel); } catch (_) {}
                 realtimeChannel = null;
             }
             activeMatch = null;
-            document.getElementById('chatroom-view').classList.add('hidden');
-            document.getElementById('box-lobby-view').classList.remove('hidden');
+            forceShowDateLobby();
             renderMatchesList();
         }
 
@@ -2782,7 +2817,8 @@
             document.getElementById('edit-birth-year').value = p.birth_year || 1998;
             document.getElementById('edit-gender').value = p.gender || '男';
             setSelectWithOther('edit-orientation', 'edit-orientation-other', p.sexual_orientation);
-            document.getElementById('edit-looking-for').value = p.looking_for || '不限性別';
+            document.getElementById('edit-looking-for').value = (p.looking_for === '男' || p.looking_for === '女') ? p.looking_for : (p.gender === '男' ? '女' : '男');
+            document.getElementById('edit-orientation').value = '異性戀';
             document.getElementById('edit-age-min').value = p.preferred_age_min || 18;
             document.getElementById('edit-age-max').value = p.preferred_age_max || 50;
             setSelectWithOther('edit-district', 'edit-district-other', p.district);
