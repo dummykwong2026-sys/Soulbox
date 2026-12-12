@@ -681,7 +681,7 @@
                         </div>
                         <button type="button" id="end-match-btn" onclick="endActiveMatch()"
                             class="shrink-0 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-red-50 text-slate-500 hover:text-red-600 text-[11px] font-semibold transition-all border border-transparent hover:border-red-200"
-                            title="結束此盲盒對話，騰出名額再拆新盲盒">
+                            title="結束或取消此盲約">
                             結束對話
                         </button>
                     </div>
@@ -1573,30 +1573,39 @@
         let _confirmResolver = null;
 
         function showToast(message, type = 'info') {
-            // 頁內提示條（兼容舊位置）
+            const dashVisible = document.getElementById('dashboard-container') &&
+                !document.getElementById('dashboard-container').classList.contains('hidden');
+            const authVisible = document.getElementById('auth-card') &&
+                !document.getElementById('auth-card').classList.contains('hidden');
+
+            // 登入後只用頂部 float；註冊／登入頁可用頁內 toast-box
             const box = document.getElementById('toast-box');
             const msgEl = document.getElementById('toast-message');
             const iconEl = document.getElementById('toast-icon');
             if (box && msgEl && iconEl) {
-                box.className = 'mb-4 p-3.5 rounded-xl text-xs sm:text-sm font-medium flex items-start gap-2.5 transition-all duration-300 shadow-sm ';
-                if (type === 'error') {
-                    box.className += 'bg-red-50 text-red-700 border border-red-200';
-                    iconEl.setAttribute('data-lucide', 'alert-circle');
-                } else if (type === 'success') {
-                    box.className += 'bg-emerald-50 text-emerald-700 border border-emerald-200';
-                    iconEl.setAttribute('data-lucide', 'check-circle');
-                } else if (type === 'warning') {
-                    box.className += 'bg-amber-50 text-amber-800 border border-amber-200';
-                    iconEl.setAttribute('data-lucide', 'alert-triangle');
+                if (dashVisible && !authVisible) {
+                    box.classList.add('hidden');
                 } else {
-                    box.className += 'bg-blue-50 text-blue-700 border border-blue-200';
-                    iconEl.setAttribute('data-lucide', 'info');
+                    box.className = 'mb-4 p-3.5 rounded-xl text-xs sm:text-sm font-medium flex items-start gap-2.5 transition-all duration-300 shadow-sm ';
+                    if (type === 'error') {
+                        box.className += 'bg-red-50 text-red-700 border border-red-200';
+                        iconEl.setAttribute('data-lucide', 'alert-circle');
+                    } else if (type === 'success') {
+                        box.className += 'bg-emerald-50 text-emerald-700 border border-emerald-200';
+                        iconEl.setAttribute('data-lucide', 'check-circle');
+                    } else if (type === 'warning') {
+                        box.className += 'bg-amber-50 text-amber-800 border border-amber-200';
+                        iconEl.setAttribute('data-lucide', 'alert-triangle');
+                    } else {
+                        box.className += 'bg-blue-50 text-blue-700 border border-blue-200';
+                        iconEl.setAttribute('data-lucide', 'info');
+                    }
+                    msgEl.textContent = message;
+                    box.classList.remove('hidden');
                 }
-                msgEl.textContent = message;
-                box.classList.remove('hidden');
             }
 
-            // 頂部浮動 Toast（更醒目）
+            // 頂部浮動 Toast
             const ft = document.getElementById('float-toast');
             const inner = document.getElementById('float-toast-inner');
             const fmsg = document.getElementById('float-toast-message');
@@ -1638,7 +1647,7 @@
         }
 
         /** 美觀確認框（Promise）；取代 window.confirm */
-        function confirmDialog({ title = '請確認', message = '', confirmText = '確認', cancelText = '返回', danger = true } = {}) {
+        function confirmDialog({ title = '請確認', message = '', confirmText = '確定', cancelText = '我再想想', danger = true } = {}) {
             return new Promise((resolve) => {
                 _confirmResolver = resolve;
                 const modal = document.getElementById('confirm-modal');
@@ -1740,6 +1749,15 @@
                 showToast('請至少選擇一種飲食喜好！', 'error');
                 return;
             }
+            {
+                const amin = parseInt(document.getElementById('reg-age-min').value, 10);
+                const amax = parseInt(document.getElementById('reg-age-max').value, 10);
+                if (Number.isFinite(amin) && Number.isFinite(amax) && amin > amax) {
+                    updateStepUI(1);
+                    showToast('期望年齡範圍的最小值不能大於最大值！', 'error');
+                    return;
+                }
+            }
 
             const btn = document.getElementById('reg-btn');
             const originalHTML = btn.innerHTML;
@@ -1785,12 +1803,23 @@
                 if (authError) throw authError;
 
                 if (authData.user && authData.session === null) {
-                    // Confirm email 開啟時：暫存提示，驗證後登入再檢查是否缺自拍
+                    // 只有「想拍但未拍成功」先標記待補自拍；略過認證唔誤導
                     try {
-                        sessionStorage.setItem('bb_pending_selfie', '1');
                         sessionStorage.setItem('bb_pending_user', authData.user.id);
+                        if (capturedSelfieBlob) {
+                            sessionStorage.setItem('bb_pending_selfie_upload', '1');
+                        } else if (!skipSelfieOnRegister) {
+                            sessionStorage.setItem('bb_pending_selfie', '1');
+                        } else {
+                            sessionStorage.setItem('bb_selfie_skipped', '1');
+                        }
                     } catch (_) {}
-                    showToast('註冊成功！請前往信箱點擊驗證連結。驗證後首次登入若未完成真人自拍，系統會再提示你補拍。', 'success');
+                    showToast(
+                        skipSelfieOnRegister || !capturedSelfieBlob
+                            ? '註冊成功！請前往信箱點擊驗證連結。驗證後即可登入。'
+                            : '註冊成功！請前往信箱點擊驗證連結。驗證後登入會完成認證資料。',
+                        'success'
+                    );
                     document.getElementById('register-form').reset();
                     capturedSelfieBlob = null;
                     stopCamera();
@@ -1919,12 +1948,15 @@
 
                 // Confirm email 後首次登入：若仍係 pending 且 session 標記缺自拍，提示用戶
                 try {
+                    const st = data.verification_status || 'pending';
                     if (sessionStorage.getItem('bb_pending_selfie') === '1') {
                         sessionStorage.removeItem('bb_pending_selfie');
-                        if ((data.verification_status || 'pending') !== 'verified') {
-                            showToast('你已完成電郵驗證。若註冊時未能上傳真人自拍，請聯絡客服或重新提交認證（目前狀態：審核中／待補）。', 'info');
+                        if (st !== 'verified' && st !== 'skipped') {
+                            showToast('你已完成電郵驗證。註冊時未完成真人自拍，可稍後再補交認證。', 'info');
                         }
                     }
+                    sessionStorage.removeItem('bb_selfie_skipped');
+                    sessionStorage.removeItem('bb_pending_selfie_upload');
                 } catch (_) {}
             } catch (err) {
                 console.error('讀取檔案詳細錯誤:', err);
@@ -2065,22 +2097,41 @@
         function notifyPassiveMatchEvents(matches) {
             if (!currentUserProfile || !matches) return;
             const uid = currentUserProfile.id;
+            const now = Date.now();
+            const RECENT_MS = 48 * 60 * 60 * 1000; // 只提示近 48 小時內取消，避免舊紀錄洗版
+
             (matches || []).forEach(m => {
                 if (!m || !m.id) return;
-                // 被動收到新配對（待回覆）
-                if (m.user_b === uid && m.user_a !== uid && m.status !== 'cancelled') {
-                    if (!hasNotified('match', m.id)) {
+
+                // 被動收到新配對：只有 user_b（被抽中），且仍待回覆
+                if (m.user_b === uid && m.user_a !== uid && (m.status === 'pending' || !m.status)) {
+                    const myRsvp = m.user_b_rsvp || 'pending';
+                    if (myRsvp === 'pending' && !hasNotified('match', m.id)) {
                         markNotified('match', m.id);
                         showToast('🎉 恭喜！有人同你成功配對盲約，請到「我的盲約提案」回覆參加或不參加。', 'success');
                     }
                 }
-                // 被人取消
+
+                // 被人取消：近 48 小時、唔係自己取消
                 if (m.status === 'cancelled') {
                     const byMe = m.cancelled_by && m.cancelled_by === uid;
-                    if (!byMe && !hasNotified('cancel', m.id)) {
+                    let recent = true;
+                    if (m.cancelled_at) {
+                        const t = new Date(m.cancelled_at).getTime();
+                        recent = Number.isFinite(t) && (now - t) <= RECENT_MS;
+                    } else {
+                        // 冇 cancelled_at 的舊資料：唔喺 load 時提示，避免洗版
+                        recent = false;
+                    }
+                    if (!byMe && recent && !hasNotified('cancel', m.id)) {
                         markNotified('cancel', m.id);
-                        // 自己抽盒後對方取消，或自己被抽後對方取消 → 都要知
-                        showToast('⚠️ 對方已取消呢次盲約。名額已釋放，你可以再抽新盲盒。', 'warning');
+                        if (m.user_a === uid) {
+                            // 我係抽盒方 → 名額釋放可再抽
+                            showToast('⚠️ 對方已取消呢次盲約。你的名額已釋放，可以再抽新盲盒。', 'warning');
+                        } else {
+                            // 我係被抽中方
+                            showToast('⚠️ 對方已取消呢次盲約提案。', 'warning');
+                        }
                     }
                 }
             });
@@ -2102,7 +2153,12 @@
                             notifyPassiveMatchEvents([payload.new]);
                         }
                         if (payload.eventType === 'UPDATE' && payload.new) {
-                            notifyPassiveMatchEvents([payload.new]);
+                            const m = { ...payload.new };
+                            // Realtime 即時事件：若缺 cancelled_at 都當近期
+                            if (m.status === 'cancelled' && !m.cancelled_at) {
+                                m.cancelled_at = new Date().toISOString();
+                            }
+                            notifyPassiveMatchEvents([m]);
                         }
 
                         await loadMyMatches();
@@ -2424,18 +2480,34 @@
                 const currentYr = new Date().getFullYear();
 
                 const myFood = currentUserProfile.food_preferences || [];
-                const validCandidates = (candidates || []).filter(c => {
+                let validCandidates = (candidates || []).filter(c => {
                     if (existingPartnerIds.has(c.id)) return false;
                     if (!currentUserProfile.looking_for || c.gender !== currentUserProfile.looking_for) return false;
                     const cAge = currentYr - c.birth_year;
                     if (cAge < currentUserProfile.preferred_age_min || cAge > currentUserProfile.preferred_age_max) return false;
                     const ov = overlapSlots(myAvail, c.availability || []);
                     if (!ov.length) return false;
-                    // 飲食喜好：有填先要求至少一個重疊；雙方都空則放行
                     const theirFood = c.food_preferences || [];
                     if (myFood.length && theirFood.length && overlapSlots(myFood, theirFood).length === 0) return false;
                     return true;
                 });
+
+                // 排除已有活躍盲約的對象（需 SECURITY DEFINER RPC；遵守同時 1 個）
+                if (validCandidates.length) {
+                    try {
+                        const ids = validCandidates.map(c => c.id);
+                        const { data: busyIds, error: busyErr } = await supabaseClient
+                            .rpc('get_busy_profile_ids', { p_ids: ids });
+                        if (!busyErr && Array.isArray(busyIds)) {
+                            const busy = new Set(busyIds);
+                            validCandidates = validCandidates.filter(c => !busy.has(c.id));
+                        } else if (busyErr) {
+                            console.warn('get_busy_profile_ids', busyErr.message);
+                        }
+                    } catch (e) {
+                        console.warn('filter busy partners', e);
+                    }
+                }
 
                 // 餐廳
                 let restaurants = [];
@@ -3027,18 +3099,20 @@
             }
 
             const verifyBadge = document.getElementById('prof-verify-badge');
-            if (data.verification_status === 'verified') {
-                verifyBadge.textContent = '🛡️ 真人活體已認證';
-                verifyBadge.className = 'text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 font-semibold';
-            } else if (data.verification_status === 'rejected') {
-                verifyBadge.textContent = '⚠️ 認證未通過，請重拍';
-                verifyBadge.className = 'text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-semibold';
-            } else if (data.verification_status === 'skipped') {
-                verifyBadge.textContent = 'Demo：已略過鏡頭認證';
-                verifyBadge.className = 'text-xs px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 font-semibold';
-            } else {
-                verifyBadge.textContent = '⏳ 真人活體審核中';
-                verifyBadge.className = 'text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-semibold';
+            if (verifyBadge) {
+                if (data.verification_status === 'verified') {
+                    verifyBadge.textContent = '🛡️ 真人活體已認證';
+                    verifyBadge.className = 'text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 font-semibold';
+                } else if (data.verification_status === 'rejected') {
+                    verifyBadge.textContent = '⚠️ 認證未通過，請重拍';
+                    verifyBadge.className = 'text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-semibold';
+                } else if (data.verification_status === 'skipped') {
+                    verifyBadge.textContent = '已略過鏡頭認證';
+                    verifyBadge.className = 'text-xs px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 font-semibold';
+                } else {
+                    verifyBadge.textContent = '⏳ 真人活體審核中';
+                    verifyBadge.className = 'text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-semibold';
+                }
             }
 
             const dbContainer = document.getElementById('prof-dealbreakers');
