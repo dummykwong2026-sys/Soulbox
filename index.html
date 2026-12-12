@@ -48,6 +48,20 @@
             font-size: 16px !important;
             line-height: 1.4;
         }
+        #toast-box { display: none !important; }
+        #matches-list { min-height: 120px; transition: opacity 0.2s ease; }
+        #matches-list.is-refreshing { opacity: 0.55; pointer-events: none; }
+        .refresh-spin { animation: bb-spin 0.8s linear infinite; }
+        @keyframes bb-spin { to { transform: rotate(360deg); } }
+        .app-bottom-nav {
+            position: fixed; left: 50%; transform: translateX(-50%); bottom: 0;
+            width: 100%; max-width: 480px; z-index: 40;
+            padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+            background: rgba(255,255,255,0.92); backdrop-filter: blur(16px);
+            border-top: 1px solid rgba(226,232,240,0.9);
+            box-shadow: 0 -4px 20px rgba(15,23,42,0.06);
+        }
+        #dashboard-container { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
         .glass-card {
             background: rgba(255, 255, 255, 0.9);
             backdrop-filter: blur(16px);
@@ -118,6 +132,18 @@
             <span id="toast-message" class="leading-relaxed"></span>
         </div>
 
+        <nav id="app-bottom-nav" class="app-bottom-nav hidden">
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" id="bottom-nav-box" onclick="switchDashboardTab('box')"
+                    class="py-2.5 rounded-2xl text-xs font-bold flex flex-col items-center gap-0.5 bg-gradient-to-r from-pink-500 to-violet-600 text-white shadow">
+                    <i data-lucide="gift" class="w-5 h-5"></i><span>盲約</span>
+                </button>
+                <button type="button" id="bottom-nav-profile" onclick="switchDashboardTab('profile')"
+                    class="py-2.5 rounded-2xl text-xs font-semibold flex flex-col items-center gap-0.5 text-slate-600 bg-slate-50">
+                    <i data-lucide="user-round" class="w-5 h-5"></i><span>檔案</span>
+                </button>
+            </div>
+        </nav>
         <!-- 頂部浮動 Toast -->
         <div id="float-toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] max-w-[92vw] w-[420px] pointer-events-none opacity-0 translate-y-[-12px] transition-all duration-300">
             <div id="float-toast-inner" class="pointer-events-auto rounded-2xl shadow-xl border px-4 py-3 flex items-start gap-3 backdrop-blur-md">
@@ -651,9 +677,9 @@
                                 <i data-lucide="utensils" class="w-4 h-4 text-pink-500"></i>
                                 <span>我的盲約提案</span>
                             </h3>
-                            <button type="button" onclick="loadMyMatches()" class="text-xs text-violet-600 hover:underline flex items-center gap-1">
+                            <button type="button" id="refresh-matches-btn" onclick="loadMyMatches({ soft: true })" class="text-xs text-violet-600 hover:bg-violet-50 px-2 py-1 rounded-lg flex items-center gap-1 transition-colors">
                                 <i data-lucide="refresh-cw" class="w-3 h-3"></i>
-                                <span>重新整理</span>
+                                <span>整理</span>
                             </button>
                         </div>
                         <div id="matches-list" class="space-y-2.5">
@@ -1573,69 +1599,41 @@
         let _confirmResolver = null;
 
         function showToast(message, type = 'info') {
-            const dashVisible = document.getElementById('dashboard-container') &&
-                !document.getElementById('dashboard-container').classList.contains('hidden');
-            const authVisible = document.getElementById('auth-card') &&
-                !document.getElementById('auth-card').classList.contains('hidden');
-
-            // 登入後只用頂部 float；註冊／登入頁可用頁內 toast-box
+            // 只用頂部一個 float-toast，避免雙重提示
             const box = document.getElementById('toast-box');
-            const msgEl = document.getElementById('toast-message');
-            const iconEl = document.getElementById('toast-icon');
-            if (box && msgEl && iconEl) {
-                if (dashVisible && !authVisible) {
-                    box.classList.add('hidden');
-                } else {
-                    box.className = 'mb-4 p-3.5 rounded-xl text-xs sm:text-sm font-medium flex items-start gap-2.5 transition-all duration-300 shadow-sm ';
-                    if (type === 'error') {
-                        box.className += 'bg-red-50 text-red-700 border border-red-200';
-                        iconEl.setAttribute('data-lucide', 'alert-circle');
-                    } else if (type === 'success') {
-                        box.className += 'bg-emerald-50 text-emerald-700 border border-emerald-200';
-                        iconEl.setAttribute('data-lucide', 'check-circle');
-                    } else if (type === 'warning') {
-                        box.className += 'bg-amber-50 text-amber-800 border border-amber-200';
-                        iconEl.setAttribute('data-lucide', 'alert-triangle');
-                    } else {
-                        box.className += 'bg-blue-50 text-blue-700 border border-blue-200';
-                        iconEl.setAttribute('data-lucide', 'info');
-                    }
-                    msgEl.textContent = message;
-                    box.classList.remove('hidden');
-                }
+            if (box) {
+                box.classList.add('hidden');
+                box.style.display = 'none';
             }
-
-            // 頂部浮動 Toast
             const ft = document.getElementById('float-toast');
             const inner = document.getElementById('float-toast-inner');
             const fmsg = document.getElementById('float-toast-message');
             const ficon = document.getElementById('float-toast-icon');
-            if (ft && inner && fmsg && ficon) {
-                let innerCls = 'pointer-events-auto rounded-2xl shadow-xl border px-4 py-3 flex items-start gap-3 backdrop-blur-md ';
-                if (type === 'error') {
-                    innerCls += 'bg-red-50/95 text-red-800 border-red-200';
-                    ficon.setAttribute('data-lucide', 'alert-circle');
-                } else if (type === 'success') {
-                    innerCls += 'bg-emerald-50/95 text-emerald-800 border-emerald-200';
-                    ficon.setAttribute('data-lucide', 'check-circle-2');
-                } else if (type === 'warning') {
-                    innerCls += 'bg-amber-50/95 text-amber-900 border-amber-200';
-                    ficon.setAttribute('data-lucide', 'alert-triangle');
-                } else {
-                    innerCls += 'bg-white/95 text-slate-800 border-slate-200';
-                    ficon.setAttribute('data-lucide', 'info');
-                }
-                inner.className = innerCls;
-                fmsg.textContent = message;
-                ft.style.opacity = '1';
-                ft.style.transform = 'translate(-50%, 0)';
-                clearTimeout(_toastTimer);
-                _toastTimer = setTimeout(() => hideToast(), type === 'error' ? 6000 : 4000);
+            if (!ft || !inner || !fmsg || !ficon) return;
+            let innerCls = 'pointer-events-auto rounded-2xl shadow-xl border px-4 py-3 flex items-start gap-3 backdrop-blur-md ';
+            if (type === 'error') {
+                innerCls += 'bg-red-50/95 text-red-800 border-red-200';
+                ficon.setAttribute('data-lucide', 'alert-circle');
+            } else if (type === 'success') {
+                innerCls += 'bg-emerald-50/95 text-emerald-800 border-emerald-200';
+                ficon.setAttribute('data-lucide', 'check-circle-2');
+            } else if (type === 'warning') {
+                innerCls += 'bg-amber-50/95 text-amber-900 border-amber-200';
+                ficon.setAttribute('data-lucide', 'alert-triangle');
+            } else {
+                innerCls += 'bg-white/95 text-slate-800 border-slate-200';
+                ficon.setAttribute('data-lucide', 'info');
             }
+            inner.className = innerCls;
+            fmsg.textContent = message;
+            ft.style.opacity = '1';
+            ft.style.transform = 'translate(-50%, 0)';
+            clearTimeout(_toastTimer);
+            _toastTimer = setTimeout(() => hideToast(), type === 'error' ? 5500 : 3500);
             if (window.lucide) lucide.createIcons();
         }
 
-        function hideToast() {
+        function hideToast()function hideToast() {
             const box = document.getElementById('toast-box');
             if (box) box.classList.add('hidden');
             const ft = document.getElementById('float-toast');
@@ -1696,17 +1694,29 @@
         function switchDashboardTab(tab) {
             hideToast();
             const isBox = tab === 'box';
-            if (isBox) forceShowDateLobby();
+            if (isBox && typeof forceShowDateLobby === 'function') forceShowDateLobby();
             document.getElementById('tab-box-panel').classList.toggle('hidden', !isBox);
             document.getElementById('tab-profile-panel').classList.toggle('hidden', isBox);
-
-            document.getElementById('nav-box-btn').className = isBox
+            const boxBtn = document.getElementById('bottom-nav-box');
+            const profBtn = document.getElementById('bottom-nav-profile');
+            if (boxBtn && profBtn) {
+                boxBtn.className = isBox
+                    ? 'py-2.5 rounded-2xl text-xs font-bold flex flex-col items-center gap-0.5 bg-gradient-to-r from-pink-500 to-violet-600 text-white shadow'
+                    : 'py-2.5 rounded-2xl text-xs font-semibold flex flex-col items-center gap-0.5 text-slate-600 bg-slate-50';
+                profBtn.className = !isBox
+                    ? 'py-2.5 rounded-2xl text-xs font-bold flex flex-col items-center gap-0.5 bg-gradient-to-r from-pink-500 to-violet-600 text-white shadow'
+                    : 'py-2.5 rounded-2xl text-xs font-semibold flex flex-col items-center gap-0.5 text-slate-600 bg-slate-50';
+            }
+            // 頂部 tab 樣式（兼容）
+            const topBox = document.getElementById('nav-box-btn');
+            const topProf = document.getElementById('nav-profile-btn');
+            if (topBox) topBox.className = isBox
                 ? 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-pink-500 to-violet-600 text-white shadow flex items-center justify-center gap-2 transition-all'
                 : 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-white/60 flex items-center justify-center gap-2 transition-all';
-
-            document.getElementById('nav-profile-btn').className = !isBox
+            if (topProf) topProf.className = !isBox
                 ? 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold bg-gradient-to-r from-pink-500 to-violet-600 text-white shadow flex items-center justify-center gap-2 transition-all'
                 : 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-white/60 flex items-center justify-center gap-2 transition-all';
+            if (window.lucide) lucide.createIcons();
         }
 
         let skipSelfieOnRegister = false;
@@ -1942,6 +1952,8 @@
 
                 document.getElementById('auth-card').classList.add('hidden');
                 document.getElementById('dashboard-container').classList.remove('hidden');
+                const _bn = document.getElementById('app-bottom-nav');
+                if (_bn) _bn.classList.remove('hidden');
                 cancelEditMode();
                 switchDashboardTab('box');
                 await loadMyMatches();
@@ -1982,10 +1994,20 @@
         }
 
         // 載入我的盲盒配對列表
-        async function loadMyMatches() {
+        async function loadMyMatches(opts = {}) {
             if (!currentUserProfile) return;
             const listEl = document.getElementById('matches-list');
-            listEl.innerHTML = '<p class="text-xs text-slate-400 text-center py-4">正在載入配對紀錄...</p>';
+            const refreshBtn = document.getElementById('refresh-matches-btn');
+            const soft = opts.soft !== false;
+            if (listEl) {
+                if (soft && listEl.children.length > 0) listEl.classList.add('is-refreshing');
+                else if (!listEl.children.length) listEl.innerHTML = '<p class="text-xs text-slate-400 text-center py-6">載入中…</p>';
+            }
+            if (refreshBtn) {
+                refreshBtn.disabled = true;
+                refreshBtn.querySelectorAll('svg, [data-lucide]').forEach(el => el.classList.add('refresh-spin'));
+            }
+
 
             try {
                 const { data: matches, error } = await supabaseClient
@@ -2072,7 +2094,19 @@
                 subscribeMyMatchesRealtime();
             } catch (err) {
                 console.error('載入配對列表錯誤:', err);
-                listEl.innerHTML = `<p class="text-xs text-red-500 text-center py-3">請確認已在 Supabase 執行包含 matches 與 messages 資料表的最新 SQL 腳本。</p>`;
+                if (listEl && (!listEl.children.length || listEl.textContent.includes('載入'))) {
+                    listEl.innerHTML = '<p class="text-xs text-red-500 text-center py-3">載入失敗，請稍後再試。</p>';
+                } else {
+                    showToast('重新整理失敗，請稍後再試。', 'error');
+                }
+            } finally {
+                if (listEl) listEl.classList.remove('is-refreshing');
+                const refreshBtn = document.getElementById('refresh-matches-btn');
+                if (refreshBtn) {
+                    refreshBtn.disabled = false;
+                    refreshBtn.querySelectorAll('.refresh-spin').forEach(el => el.classList.remove('refresh-spin'));
+                    if (window.lucide) lucide.createIcons();
+                }
             }
         }
 
@@ -3320,6 +3354,8 @@
             document.getElementById('match-count-badge').classList.add('hidden');
 
             document.getElementById('dashboard-container').classList.add('hidden');
+            const _bn2 = document.getElementById('app-bottom-nav');
+            if (_bn2) _bn2.classList.add('hidden');
             document.getElementById('auth-card').classList.remove('hidden');
             switchTab('register');  // 返回註冊／登入首頁（預設註冊 tab）
             showToast('已安全登出，表單已清空。', 'info');
